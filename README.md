@@ -22,6 +22,18 @@ sql/003_pos.sql                      restaurant and bar tables + policies
 sql/004_seed_staff.sql               roles for the three logins, hotel name and currency
 ```
 
+## The five screens
+
+| Page | Who it is for |
+|---|---|
+| `rooms.html` | Room management: the room board, arrivals, departures, check in and out, housekeeping state |
+| `restaurant.html` | Restaurant till: menu, open bills, settle or charge to a room |
+| `bar.html` | Bar till: same, pinned to the bar menu |
+| `manager.html` | Manager dashboard: revenue, occupancy, ADR, RevPAR, method mix, arrivals |
+| `admin.html` | Directors: everything the manager sees, plus staff roles and hotel settings |
+
+Every page links to the other four from its header.
+
 ## v3
 
 The rebuild described in the v3 plan lives in `sql/v3/`. Start with

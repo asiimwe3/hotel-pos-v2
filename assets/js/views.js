@@ -187,13 +187,13 @@ const fieldValues = () => Object.fromEntries([...document.querySelectorAll("#mod
 async function act(name, id, el) {
   try {
     if (name === "checkin" || name === "checkin-b") {
-      const b = name === "checkin-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === Number(id) && x.status === "Confirmed");
+      const b = name === "checkin-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === id && x.status === "Confirmed");
       if (!b) return alert("No confirmed booking for that room.");
       await api(`bookings?id=eq.${b.id}`, { method: "PATCH", body: { status: "Checked In" } });
       await api(`rooms?id=eq.${b.room_id}`, { method: "PATCH", body: { status: "Occupied" } });
     }
     if (name === "checkout" || name === "checkout-b") {
-      const b = name === "checkout-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === Number(id) && x.status === "Checked In");
+      const b = name === "checkout-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === id && x.status === "Checked In");
       if (!b) return alert("Nobody is checked in there.");
       await api(`bookings?id=eq.${b.id}`, { method: "PATCH", body: { status: "Checked Out" } });
       await api(`rooms?id=eq.${b.room_id}`, { method: "PATCH", body: { status: "Available", cleaning_status: "Dirty" } });
@@ -205,8 +205,8 @@ async function act(name, id, el) {
     if (name === "toggle-staff") {
       await api(`staff?id=eq.${id}`, { method: "PATCH", body: { active: el.dataset.active !== "true" } });
     }
-    if (name === "pay") return paymentModal(Number(id));
-    if (name === "book") return bookingModal(Number(id));
+    if (name === "pay") return paymentModal(id);
+    if (name === "book") return bookingModal(id);
     await loadData(); renderConsole();
   } catch (err) { alert(err.message); }
 }

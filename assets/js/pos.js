@@ -4,7 +4,7 @@
 (function () {
   const st = () => window.__pos || (window.__pos = {
     cats: [], menu: [], tabs: [], lines: [],
-    ready: false, sel: { outlet: "restaurant", tab: null }, notice: "",
+    ready: false, sel: { outlet: document.body.dataset.outlet || "restaurant", tab: null }, notice: "",
   });
 
   const M = (n) => (typeof money === "function" ? money(n) : "UGX " + Number(n || 0).toLocaleString());
@@ -122,6 +122,38 @@
     renderConsole();
   }
 
+  async function chargeToRoom() {
+    const s = st();
+    const tab = s.tabs.find((t) => t.id === s.sel.tab);
+    if (!tab) throw new Error("Pick a bill first.");
+    const roomId = (document.getElementById("pos-room") || {}).value;
+    if (!roomId) throw new Error("Choose the room to charge.");
+    const b = (state.bookings || []).find((x) => x.id === roomId && x.status === "Checked In");
+    if (!b) throw new Error("Nobody is checked in to that room.");
+    const lines = s.lines.filter((l) => l.tab_id === tab.id);
+    if (!lines.length) throw new Error("Nothing on this bill yet.");
+    const total = lines.reduce((a, l) => a + lineTotal(l), 0);
+    await api("payments", {
+      method: "POST",
+      body: {
+        receipt_number: (typeof ref === "function" ? ref(tab.outlet === "bar" ? "BAR" : "REST") : String(Date.now())),
+        booking_id: b.id,
+        guest_id: b.guest_id || null,
+        amount: total,
+        method: "Room charge",
+        kind: tab.outlet === "bar" ? "Bar" : "Restaurant",
+        status: "Completed",
+        processed_by: (session && session.user ? session.user.email : null),
+        tab_id: tab.id,
+      },
+    });
+    await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Closed", closed_at: new Date().toISOString() } });
+    s.sel.tab = null;
+    await load();
+    renderConsole();
+    alert(`Charged ${M(total)} to room ${b.rooms ? b.rooms.room_number : ""}.`);
+  }
+
   async function voidTab() {
     const s = st();
     const tab = s.tabs.find((t) => t.id === s.sel.tab);
@@ -182,13 +214,15 @@
     const lines = sel ? s.lines.filter((l) => l.tab_id === sel.id) : [];
     const total = lines.reduce((a, l) => a + lineTotal(l), 0);
     const label = outlet === "bar" ? "Bar" : "Restaurant";
+    const inHouse = (state.bookings || []).filter((b) => b.status === "Checked In");
 
     if (tools) {
+      const pinned = Boolean(document.body.dataset.outlet);
       tools.innerHTML = `
-        <div class="seg">
+        ${pinned ? `<span class="tag">${label}</span>` : `<div class="seg">
           <button data-pos="outlet" data-v="restaurant" class="${outlet === "restaurant" ? "on" : ""}">Restaurant</button>
           <button data-pos="outlet" data-v="bar" class="${outlet === "bar" ? "on" : ""}">Bar</button>
-        </div>
+        </div>`}
         <label class="sub" style="display:flex;align-items:center;gap:8px">Table or room
           <input id="pos-table" placeholder="e.g. 4" style="width:104px">
         </label>
@@ -242,6 +276,11 @@
               <div style="display:grid;gap:8px;margin-top:12px">
                 <select id="pos-method">${["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => `<option>${m}</option>`).join("")}</select>
                 <button class="primary" data-pos="settle" ${lines.length ? "" : "disabled"}>Settle ${M(total)}</button>
+                ${inHouse.length ? `<select id="pos-room">
+                  <option value="">Charge to room…</option>
+                  ${inHouse.map((b) => `<option value="${b.id}">Room ${esc(b.rooms ? b.rooms.room_number : "?")} · ${esc(b.guests ? b.guests.full_name : "Guest")}</option>`).join("")}
+                </select>
+                <button class="ghost" data-pos="room" ${lines.length ? "" : "disabled"}>Charge ${M(total)} to the room</button>` : ""}
                 <div class="row" style="gap:8px">
                   <button class="ghost" data-pos="back" style="flex:1">Back to bills</button>
                   ${isManager() ? `<button class="ghost" data-pos="void" style="flex:1">Void bill</button>` : ""}
@@ -258,7 +297,8 @@
     if (!btn) return;
     const act = btn.dataset.pos;
     try {
-      if (act === "outlet") { st().sel.outlet = btn.dataset.v; st().sel.tab = null; render(); }
+      if (act === "outlet" && !document.body.dataset.outlet) { st().sel.outlet = btn.dataset.v; st().sel.tab = null; render(); }
+      if (act === "room") await chargeToRoom();
       if (act === "open") await openTab();
       if (act === "select") { st().sel.tab = btn.dataset.id; render(); }
       if (act === "add") await addItem(btn.dataset.id);

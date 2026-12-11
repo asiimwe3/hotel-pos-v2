@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derycode Hotel · Bar POS</title>
+<meta name="theme-color" content="#0d1a29">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-mode="desk" data-outlet="bar">
+
+<div id="login" class="login">
+  <form id="login-form" class="login-card">
+    <div class="mark">DH</div>
+    <h1>Derycode Hotel</h1>
+    <p class="sub">Sign in to the bar till</p>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="primary">Sign in</button>
+    <p id="login-error" class="error"></p>
+    <p class="sub" style="margin-top:14px;font-size:12px"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="admin.html">CEO</a></p>
+  </form>
+</div>
+
+<div id="denied" class="login" hidden>
+  <div class="login-card">
+    <div class="mark">DH</div>
+    <h1>Wrong console</h1>
+    <p class="sub" id="denied-msg"></p>
+    <button id="denied-out" class="primary">Sign out</button>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="bar">
+    <div class="brand">
+      <span class="mark small">DH</span>
+      <div><h1 id="hotel-name">Bar</h1><p class="sub" id="who"></p></div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="pos">Bar</button>
+    </nav>
+    <div class="controls">
+      <span class="cross"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="admin.html">CEO</a></span>
+      <span id="sync-pill" class="pill">connecting</span>
+      <button id="signout" class="ghost">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section id="view-pos" class="view">
+      <div class="section-head"><h2>Bar POS</h2><div class="row" id="pos-tools"></div></div>
+      <div id="pos-body"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal">
+  <form class="modal-card" id="modal-form">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="row end" style="margin-top:16px">
+      <button type="button" class="ghost" id="modal-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/views.js"></script>
+<script src="assets/js/pos.js"></script>
+</body>
+</html>

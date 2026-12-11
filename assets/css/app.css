@@ -387,3 +387,9 @@ input:hover, select:hover { border-color: #cfd8e2; }
   .pos-grid { grid-template-columns: 1fr; }
   .menu-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
 }
+
+/* links between the five screens */
+.cross { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; }
+.cross a { color:var(--muted); text-decoration:none; padding:3px 7px; border:1px solid var(--line); border-radius:999px; }
+.cross a:hover { color:var(--ink); border-color:var(--ink); }
+@media (max-width:760px){ .cross{ display:none; } }
