@@ -1,2 +1,39 @@
-# hotel-pos-v2
-Derycode Hotel POS: rebuild with folio, night audit, restaurant and bar
+# Derycode Hotel POS v2
+
+Rebuild of the hotel system: three consoles, one database, no framework, no build step.
+Deployed from this repo to GitHub Pages.
+
+- Front desk: https://asiimwe3.github.io/hotel-pos-v2/
+- Manager: https://asiimwe3.github.io/hotel-pos-v2/manager.html
+- Directors: https://asiimwe3.github.io/hotel-pos-v2/admin.html
+
+## Structure
+
+```
+index.html manager.html admin.html   the three consoles
+assets/css/app.css                   design system
+assets/js/config.js                  Supabase URL + publishable key
+assets/js/core.js                    session, REST access, metrics, boot
+assets/js/views.js                   screens and actions
+assets/js/pos.js                     restaurant and bar, shared by all three
+sql/001_schema.sql                   base tables, reproducible
+sql/002_rls.sql                      row level security reference
+sql/003_pos.sql                      restaurant and bar tables + policies
+sql/004_seed_staff.sql               roles for the three logins, hotel name and currency
+```
+
+## Database
+
+Uses the existing Supabase project and the `hotel` schema, so live data
+(rooms, bookings, guests, payments, staff) is untouched. The app reads and
+writes the same tables as the previous version.
+
+Run `sql/001_schema.sql`, `sql/002_rls.sql`, `sql/003_pos.sql` and `sql/004_seed_staff.sql` once, in that order, on a fresh project. On the current project only `003` and `004` are needed. `003` must be run once in the Supabase SQL editor before the
+restaurant and bar screen can take orders. Until then that screen shows a
+setup notice and the hotel side works normally.
+
+## Rules the code follows
+
+- No invented data. No seeded dishes, prices or figures.
+- Role separation comes from the `staff` table, enforced by RLS as well as the page.
+- The POS loader fails soft so a missing table cannot take the consoles down.

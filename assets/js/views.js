@@ -1,0 +1,289 @@
+// Derycode Hotel v2 — screens for the three consoles.
+let view = (document.querySelector(".tab.active") || {}).dataset ? document.querySelector(".tab.active").dataset.view : "desk";
+
+function show(name) {
+  view = name;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
+  document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== `view-${name}`; });
+  renderConsole();
+}
+
+function renderConsole() {
+  if (MODE === "desk") {
+    if (view === "desk") renderRack();
+    if (view === "bookings") renderBookings();
+    if (view === "guests") renderGuests();
+    if (view === "payments") renderPayments();
+  } else if (MODE === "manager") {
+    if (view === "dashboard") renderDashboard();
+    if (view === "bookings") renderBookings();
+    if (view === "guests") renderGuests();
+    if (view === "payments") renderPayments();
+  } else {
+    if (view === "dashboard") renderDashboard();
+    if (view === "payments") renderPayments();
+    if (view === "staff") renderStaff();
+  }
+  if (view === "pos" && window.POS && $("pos-body")) POS.render();
+}
+
+// ── front desk ──────────────────────────────────────────────────────────────
+const TILE_CLASS = (r) => {
+  if (r.cleaning_status === "Dirty") return "dirty";
+  if (r.status === "Occupied" || r.status === "Checked In") return "inhouse";
+  if (r.status === "Under Maintenance" || r.status === "Out of Service") return "maint";
+  return "ready";
+};
+const TILE_TAG = (r) => (r.status === "Occupied" || r.status === "Checked In" ? "In house" : r.status === "Under Maintenance" ? "Maintenance" : r.cleaning_status === "Dirty" ? "Dirty" : "Ready");
+
+function renderRack() {
+  const m = metrics();
+  $("kpis").innerHTML = [
+    ["Rooms", m.rooms], ["Occupied", `${m.occupied} (${m.occupancy}%)`], ["Arrivals today", m.arrivals],
+    ["Departures today", m.departures], ["Cash today", money(m.cashToday)], ["Outstanding", money(m.outstanding)],
+  ].map(([k, v]) => `<div class="kpi"><span>${k}</span><strong>${esc(v)}</strong></div>`).join("");
+
+  $("rack").innerHTML = state.rooms.map((r) => {
+    const stay = state.bookings.find((b) => b.room_id === r.id && b.status === "Checked In");
+    const due = state.bookings.find((b) => b.room_id === r.id && b.status === "Confirmed" && b.arrival_date <= today());
+    const actions = [];
+    if (stay) {
+      actions.push(`<button class="mini" data-act="checkout" data-id="${r.id}">Check out</button>`);
+      actions.push(`<button class="mini ghost" data-act="pay" data-id="${r.id}">Payment</button>`);
+    } else if (due) {
+      actions.push(`<button class="mini" data-act="checkin" data-id="${r.id}">Check in</button>`);
+    } else {
+      actions.push(`<button class="mini ghost" data-act="book" data-id="${r.id}">Book</button>`);
+    }
+    actions.push(`<button class="mini ghost" data-act="house" data-id="${r.id}" data-clean="${r.cleaning_status}">${r.cleaning_status === "Dirty" ? "Mark clean" : "Mark dirty"}</button>`);
+    return `<div class="tile ${TILE_CLASS(r)}">
+      <div class="tile-top"><strong>${esc(r.room_number)}</strong><span class="tag">${TILE_TAG(r)}</span></div>
+      <p class="muted">${esc(r.room_types ? r.room_types.name : "Room")}${r.room_types ? " · " + money(r.room_types.base_rate) : ""}</p>
+      ${stay ? `<p>${esc(stay.guests ? stay.guests.full_name : "Guest")}</p><p class="muted">out ${esc(stay.departure_date)} · due ${money(Math.max(0, balanceOf(stay)))}</p>` : due ? `<p class="muted">Arriving ${esc(due.arrival_date)} · ${esc(due.guests ? due.guests.full_name : "")}</p>` : `<p class="muted">No booking</p>`}
+      <div class="tile-actions">${actions.join("")}</div>
+    </div>`;
+  }).join("") || `<div class="empty"><strong>No rooms yet</strong>Add a room to start.</div>`;
+}
+
+function renderBookings() {
+  const rows = state.bookings.map((b) => `<tr>
+    <td><strong>${esc(b.booking_ref)}</strong></td>
+    <td>${esc(b.guests ? b.guests.full_name : "")}</td>
+    <td>${esc(b.rooms ? b.rooms.room_number : "-")}</td>
+    <td>${esc(b.arrival_date)}</td><td>${esc(b.departure_date)}</td>
+    <td><span class="tag">${esc(b.status)}</span></td>
+    <td class="num">${money(b.rate)}</td><td class="num">${money(Math.max(0, balanceOf(b)))}</td>
+    <td>${["Confirmed", "Checked In"].includes(b.status) && MODE === "desk" ? `<button class="mini ghost" data-act="${b.status === "Confirmed" ? "checkin-b" : "checkout-b"}" data-id="${b.id}">${b.status === "Confirmed" ? "Check in" : "Check out"}</button>` : ""}</td>
+  </tr>`);
+  $("tbl-bookings").outerHTML = table([
+    { label: "Booking" }, { label: "Guest" }, { label: "Room" }, { label: "Arrival" }, { label: "Departure" },
+    { label: "Status" }, { label: "Rate", num: true }, { label: "Balance", num: true }, { label: "" },
+  ], rows, "No bookings yet.").replace("<div class=\"table-wrap\">", "<div class=\"table-wrap\" id=\"tbl-bookings\">");
+}
+
+function renderGuests() {
+  const rows = state.guests.map((g) => `<tr><td><strong>${esc(g.full_name)}</strong></td><td>${esc(g.phone || "")}</td><td>${esc(g.email || "")}</td><td>${esc(g.nationality || "")}</td><td class="muted">${esc(g.guest_ref || "")}</td></tr>`);
+  $("tbl-guests").outerHTML = table([{ label: "Guest" }, { label: "Phone" }, { label: "Email" }, { label: "Nationality" }, { label: "Reference" }], rows, "No guests yet.")
+    .replace('<div class="table-wrap">', '<div class="table-wrap" id="tbl-guests">');
+}
+
+function renderPayments() {
+  const rows = state.payments.map((p) => `<tr>
+    <td><strong>${esc(p.receipt_number)}</strong></td>
+    <td>${esc(p.guests ? p.guests.full_name : p.bookings ? p.bookings.booking_ref : "")}</td>
+    <td>${esc(p.method)}</td><td><span class="tag">${esc(p.kind)}</span></td>
+    <td class="num">${money(p.amount)}</td><td class="muted">${esc(dayKey(p.created_at))}</td></tr>`);
+  $("tbl-payments").outerHTML = table([{ label: "Receipt" }, { label: "Guest" }, { label: "Method" }, { label: "Type" }, { label: "Amount", num: true }, { label: "Date" }], rows, "No payments recorded yet.")
+    .replace('<div class="table-wrap">', '<div class="table-wrap" id="tbl-payments">');
+}
+
+// ── manager and directors ───────────────────────────────────────────────────
+function renderDashboard() {
+  const m = metrics();
+  const pairs = [
+    ["Revenue this month", money(m.monthRevenue)], ["Cash today", money(m.cashToday)],
+    ["Occupancy today", `${m.occupancy}%`], ["ADR", money(Math.round(m.adr))],
+    ["RevPAR", money(Math.round(m.revpar))], ["Outstanding", money(m.outstanding)],
+    ["Bookings on the books", m.openBookings], ["Guests registered", m.guests],
+  ];
+  if (m.byKind.Restaurant) pairs.push(["Restaurant today", money(m.byKind.Restaurant)]);
+  if (m.byKind.Bar) pairs.push(["Bar today", money(m.byKind.Bar)]);
+  if (window.POS) pairs.push(...POS.kpis());
+  $("dir-kpis").innerHTML = pairs.map(([k, v]) => `<div class="kpi"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
+
+  // 14 day takings
+  const days = [...Array(14)].map((_, i) => {
+    const d = new Date(Date.now() - (13 - i) * 864e5).toISOString().slice(0, 10);
+    return { d, v: sum(state.payments.filter((p) => p.status === "Completed" && dayKey(p.created_at) === d), (p) => p.amount) };
+  });
+  const peak = Math.max(1, ...days.map((x) => x.v));
+  $("chart").innerHTML = days.map((x) => `<div title="${x.d}: ${money(x.v)}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:4px">
+      <div style="background:var(--navy);border-radius:3px 3px 0 0;height:${Math.round((x.v / peak) * 96)}px;min-height:2px"></div>
+      <span style="font-size:9px;color:var(--muted);text-align:center">${x.d.slice(8)}</span></div>`).join("");
+
+  const methods = Object.entries(m.byMethod).sort((a, b) => b[1] - a[1]);
+  $("tbl-methods").innerHTML = `<thead><tr><th>Method</th><th class="num">Taken</th><th class="num">Share</th></tr></thead><tbody>${methods.length ? methods.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${money(v)}</td><td class="num">${m.monthRevenue ? Math.round((v / m.monthRevenue) * 100) : 0}%</td></tr>`).join("") : `<tr><td colspan="3" class="empty">No money recorded this month yet.</td></tr>`}</tbody>`;
+
+  const week = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const arrivals = state.bookings.filter((b) => b.status === "Confirmed" && b.arrival_date >= today() && b.arrival_date <= week).sort((a, b) => a.arrival_date.localeCompare(b.arrival_date));
+  $("tbl-arrivals").innerHTML = `<thead><tr><th>Date</th><th>Guest</th><th>Room</th><th class="num">Rate</th><th class="num">Balance</th></tr></thead><tbody>${arrivals.length ? arrivals.map((b) => `<tr><td>${esc(b.arrival_date)}</td><td>${esc(b.guests ? b.guests.full_name : "")}</td><td>${esc(b.rooms ? b.rooms.room_number : "-")}</td><td class="num">${money(b.rate)}</td><td class="num">${money(Math.max(0, balanceOf(b)))}</td></tr>`).join("") : `<tr><td colspan="5" class="empty">Nothing arriving in the next 7 days.</td></tr>`}</tbody>`;
+
+  if ($("tbl-rates")) {
+    const types = {};
+    state.rooms.forEach((r) => {
+      const k = r.room_type_id || "none";
+      types[k] = types[k] || { id: k, name: r.room_types ? r.room_types.name : "Unassigned", rate: r.room_types ? Number(r.room_types.base_rate) : 0, count: 0 };
+      types[k].count++;
+    });
+    const editable = canManage();
+    $("tbl-rates").innerHTML = `<thead><tr><th>Type</th><th class="num">Rooms</th><th class="num">Rate</th></tr></thead><tbody>${Object.values(types).map((t) => `<tr><td>${esc(t.name)}</td><td class="num">${t.count}</td><td class="num">${editable ? `<input type="number" step="1000" value="${t.rate}" data-rate="${t.id}" style="width:130px;text-align:right">` : money(t.rate)}</td></tr>`).join("")}</tbody>`;
+    document.querySelectorAll("input[data-rate]").forEach((el) => {
+      el.onchange = async () => {
+        try { await api(`room_types?id=eq.${el.dataset.rate}`, { method: "PATCH", body: { base_rate: Number(el.value) } }); await loadData(); renderDashboard(); }
+        catch (err) { alert(err.message); }
+      };
+    });
+  }
+
+  if ($("settings-row")) {
+    $("settings-row").innerHTML = isCeo() ? `<label>Hotel name<input id="set-name" value="${esc(state.settings.hotel_name || "")}" style="width:220px"></label>
+      <label>Currency<input id="set-currency" value="${esc(state.settings.currency || "UGX")}" style="width:90px"></label>
+      <button class="primary" id="save-settings">Save</button>` : "";
+    const b = $("save-settings");
+    if (b) b.onclick = async () => {
+      try {
+        for (const [k, v] of [["hotel_name", $("set-name").value], ["currency", $("set-currency").value]]) {
+          await api("settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: { key: k, value: v } });
+        }
+        await loadData(); renderDashboard(); alert("Saved.");
+      } catch (err) { alert(err.message); }
+    };
+  }
+}
+
+function renderStaff() {
+  const rows = state.staff.map((s) => `<tr><td><strong>${esc(s.full_name || s.email)}</strong></td><td>${esc(s.email)}</td>
+    <td><span class="tag">${esc(s.role)}</span></td>
+    <td>${s.active ? "Active" : "Suspended"}</td>
+    <td>${isCeo() ? `<button class="mini ghost" data-act="toggle-staff" data-id="${s.id}" data-active="${s.active}">${s.active ? "Suspend" : "Restore"}</button>` : ""}</td></tr>`);
+  $("tbl-staff").innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="5" class="empty">No staff yet.</td></tr>`}</tbody>`;
+}
+
+// ── modal and actions ───────────────────────────────────────────────────────
+let modalSave = null;
+function openModal(title, fields, onSave) {
+  $("modal-title").textContent = title;
+  $("modal-body").innerHTML = fields.map((f) => {
+    const common = `id="f-${f.name}" name="${f.name}" ${f.required ? "required" : ""}`;
+    if (f.type === "select") return `<label>${esc(f.label)}<select ${common}>${f.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}</select></label>`;
+    return `<label>${esc(f.label)}<input ${common} type="${f.type || "text"}" value="${esc(f.value ?? "")}" ${f.step ? `step="${f.step}"` : ""}></label>`;
+  }).join("");
+  modalSave = onSave;
+  $("modal").classList.add("on");
+}
+function closeModal() { $("modal").classList.remove("on"); modalSave = null; }
+const fieldValues = () => Object.fromEntries([...document.querySelectorAll("#modal-body [name]")].map((e) => [e.name, e.value]));
+
+async function act(name, id, el) {
+  try {
+    if (name === "checkin" || name === "checkin-b") {
+      const b = name === "checkin-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === Number(id) && x.status === "Confirmed");
+      if (!b) return alert("No confirmed booking for that room.");
+      await api(`bookings?id=eq.${b.id}`, { method: "PATCH", body: { status: "Checked In" } });
+      await api(`rooms?id=eq.${b.room_id}`, { method: "PATCH", body: { status: "Occupied" } });
+    }
+    if (name === "checkout" || name === "checkout-b") {
+      const b = name === "checkout-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === Number(id) && x.status === "Checked In");
+      if (!b) return alert("Nobody is checked in there.");
+      await api(`bookings?id=eq.${b.id}`, { method: "PATCH", body: { status: "Checked Out" } });
+      await api(`rooms?id=eq.${b.room_id}`, { method: "PATCH", body: { status: "Available", cleaning_status: "Dirty" } });
+    }
+    if (name === "house") {
+      const clean = el.dataset.clean === "Dirty" ? "Ready" : "Dirty";
+      await api(`rooms?id=eq.${id}`, { method: "PATCH", body: { cleaning_status: clean } });
+    }
+    if (name === "toggle-staff") {
+      await api(`staff?id=eq.${id}`, { method: "PATCH", body: { active: el.dataset.active !== "true" } });
+    }
+    if (name === "pay") return paymentModal(Number(id));
+    if (name === "book") return bookingModal(Number(id));
+    await loadData(); renderConsole();
+  } catch (err) { alert(err.message); }
+}
+
+function paymentModal(roomId) {
+  const open = state.bookings.filter((b) => !["Cancelled", "Checked Out"].includes(b.status) && (!roomId || b.room_id === roomId));
+  if (!open.length) return alert("No open booking to take money against.");
+  openModal("Record payment", [
+    { name: "booking_id", label: "Booking", type: "select", required: true, options: open.map((b) => ({ value: b.id, label: `${b.booking_ref} · ${b.guests ? b.guests.full_name : ""} · balance ${money(Math.max(0, balanceOf(b)))}` })) },
+    { name: "amount", label: "Amount", type: "number", step: "1000", required: true, value: Math.max(0, balanceOf(open[0])) },
+    { name: "method", label: "Method", type: "select", options: ["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => ({ value: m, label: m })) },
+    { name: "kind", label: "Type", type: "select", options: [{ value: "Payment", label: "Payment" }, { value: "Deposit", label: "Deposit" }, { value: "Checkout", label: "Checkout" }] },
+  ], async () => {
+    const f = fieldValues();
+    const b = state.bookings.find((x) => x.id === f.booking_id);
+    if (Number(f.amount) <= 0) throw new Error("Enter an amount.");
+    await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: b.guest_id, amount: Number(f.amount), method: f.method, kind: f.kind, status: "Completed", processed_by: session.user.email } });
+    closeModal(); await loadData(); renderConsole();
+  });
+}
+
+function bookingModal(roomId) {
+  const free = state.rooms.filter((r) => !state.bookings.some((b) => b.room_id === r.id && b.status === "Checked In"));
+  openModal("New booking", [
+    { name: "guest_id", label: "Guest", type: "select", required: true, options: state.guests.map((g) => ({ value: g.id, label: `${g.full_name}${g.phone ? " · " + g.phone : ""}` })) },
+    { name: "room_id", label: "Room", type: "select", required: true, options: free.map((r) => ({ value: r.id, label: `${r.room_number}${r.room_types ? " · " + r.room_types.name : ""}` })) },
+    { name: "arrival_date", label: "Arrival", type: "date", required: true, value: today() },
+    { name: "departure_date", label: "Departure", type: "date", required: true, value: new Date(Date.now() + 864e5).toISOString().slice(0, 10) },
+    { name: "rate", label: "Rate", type: "number", step: "1000", value: 0 },
+  ], async () => {
+    const f = fieldValues();
+    if (!state.guests.length) throw new Error("Add a guest first.");
+    await api("bookings", { method: "POST", body: { booking_ref: ref("BK"), guest_id: f.guest_id, room_id: f.room_id, arrival_date: f.arrival_date, departure_date: f.departure_date, status: "Confirmed", rate: Number(f.rate || 0), deposit: 0 } });
+    closeModal(); await loadData(); renderConsole();
+  });
+}
+
+function guestModal() {
+  openModal("Add guest", [
+    { name: "full_name", label: "Full name", required: true },
+    { name: "phone", label: "Phone" }, { name: "email", label: "Email", type: "email" },
+    { name: "nationality", label: "Nationality", value: "Ugandan" }, { name: "id_number", label: "ID or passport" },
+  ], async () => {
+    const f = fieldValues();
+    await api("guests", { method: "POST", body: { guest_ref: ref("G"), ...f } });
+    closeModal(); await loadData(); renderConsole();
+  });
+}
+
+function roomModal() {
+  openModal("Add room", [
+    { name: "room_number", label: "Room number", required: true },
+    { name: "type", label: "Room type", type: "select", options: ["Standard", "Deluxe", "Suite"].map((t) => ({ value: t, label: t })) },
+    { name: "rate", label: "Rate", type: "number", step: "1000", value: 180000 },
+  ], async () => {
+    const f = fieldValues();
+    const [t] = await api("room_types?select=*", { method: "POST", headers: { Prefer: "return=representation" }, body: { name: f.type, base_rate: Number(f.rate) } });
+    await api("rooms", { method: "POST", body: { room_number: f.room_number, room_type_id: t.id, status: "Available", cleaning_status: "Ready" } });
+    closeModal(); await loadData(); renderConsole();
+  });
+}
+
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest(".tab");
+  if (tab) return show(tab.dataset.view);
+  const btn = e.target.closest("[data-act]");
+  if (btn) return act(btn.dataset.act, btn.dataset.id, btn);
+  if (e.target.id === "btn-new-guest") return guestModal();
+  if (e.target.id === "btn-new-room") return roomModal();
+  if (e.target.id === "btn-new-booking") return bookingModal(null);
+  if (e.target.id === "btn-new-payment") return paymentModal(null);
+  if (e.target.id === "modal-cancel") return closeModal();
+});
+
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "modal-form") return;
+  e.preventDefault();
+  if (!modalSave) return;
+  Promise.resolve(modalSave()).catch((err) => alert(err.message));
+});
