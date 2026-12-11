@@ -22,6 +22,12 @@ sql/003_pos.sql                      restaurant and bar tables + policies
 sql/004_seed_staff.sql               roles for the three logins, hotel name and currency
 ```
 
+## v3
+
+The rebuild described in the v3 plan lives in `sql/v3/`. Start with
+`docs/v3-status.md` for what is built, what is tested and what is still open, and
+`docs/permissions.md` for the ten roles.
+
 ## Database
 
 Uses the existing Supabase project and the `hotel` schema, so live data

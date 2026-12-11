@@ -28,9 +28,11 @@ begin
   end loop;
 end $$;
 
+-- Writing staff rows needs the CEO on both sides. The earlier version allowed
+-- any staff member to delete a staff row through the using clause.
 drop policy if exists staff_admin on hotel.staff;
 create policy staff_admin on hotel.staff for all to authenticated
-  using (hotel.current_staff_role() = 'ceo' or hotel.current_staff_role() is not null)
+  using (hotel.current_staff_role() = 'ceo')
   with check (hotel.current_staff_role() = 'ceo');
 
 drop policy if exists settings_admin on hotel.settings;

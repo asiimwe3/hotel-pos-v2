@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const money = (n) => `${state.settings.currency || "UGX"} ${Number(n || 0).toLocaleString()}`;
 const today = () => new Date().toISOString().slice(0, 10);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const ref = (p) => `${p}-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${Math.floor(Math.random() * 900 + 100)}`;
+const ref = (p) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 const dayKey = (v) => (v || "").slice(0, 10);
 const sum = (rows, fn) => rows.reduce((a, r) => a + Number(fn(r) || 0), 0);
 
@@ -73,12 +73,31 @@ function signOut() {
   if ($("denied")) $("denied").hidden = true;
 }
 
+// Lists used to be ordered by random UUID with a hard 500 row limit, so past
+// 500 rows the console showed old records. These page by created_at instead.
+async function apiByTime(path, pageSize = 1000, max = 5000) {
+  const sep = path.includes("?") ? "&" : "?";
+  const out = [];
+  let cursor = null;
+  while (out.length < max) {
+    const q = `${path}${sep}order=created_at.desc.nullslast&limit=${pageSize}` +
+      (cursor ? `&created_at=lt.${encodeURIComponent(cursor)}` : "");
+    const rows = await api(q);
+    if (!Array.isArray(rows) || !rows.length) break;
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+    cursor = rows[rows.length - 1].created_at;
+    if (!cursor) break;
+  }
+  return out;
+}
+
 async function loadData() {
   const [rooms, bookings, guests, payments, settings, staff] = await Promise.all([
     api("rooms?select=id,room_number,status,cleaning_status,notes,room_type_id,room_types(name,base_rate)&order=room_number"),
-    api("bookings?select=id,booking_ref,guest_id,room_id,arrival_date,departure_date,status,rate,deposit,created_at,guests(full_name,phone),rooms(room_number)&order=id.desc&limit=500"),
-    api("guests?select=id,guest_ref,full_name,phone,email,nationality,id_number,created_at&order=id.desc&limit=500"),
-    api("payments?select=id,receipt_number,booking_id,guest_id,amount,method,kind,status,created_at,bookings(booking_ref),guests(full_name)&order=id.desc&limit=500"),
+    apiByTime("bookings?select=id,booking_ref,guest_id,room_id,arrival_date,departure_date,status,rate,deposit,created_at,guests(full_name,phone),rooms(room_number)"),
+    apiByTime("guests?select=id,guest_ref,full_name,phone,email,nationality,id_number,created_at"),
+    apiByTime("payments?select=id,receipt_number,booking_id,guest_id,amount,method,kind,status,created_at,bookings(booking_ref),guests(full_name)"),
     api("settings?select=key,value"),
     api("staff?select=id,user_id,email,full_name,role,active&order=role"),
   ]);
