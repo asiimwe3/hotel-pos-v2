@@ -86,7 +86,8 @@ tr:last-child td { border-bottom: none; }
 .bar-wrap span { font-size: 11px; color: var(--muted); }
 
 /* modal */
-.modal { position: fixed; inset: 0; background: rgba(10, 18, 28, .5); display: grid; place-items: center; padding: 18px; z-index: 20; }
+.modal { position: fixed; inset: 0; background: rgba(10, 18, 28, .5); display: none; place-items: center; padding: 18px; z-index: 20; }
+.modal.on { display: grid; }
 .modal-card { background: var(--card); border-radius: 14px; padding: 22px; width: 100%; max-width: 430px; max-height: 90vh; overflow: auto; }
 .modal-card label { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
 
