@@ -48,14 +48,22 @@ The rebuild described in the v3 plan lives in `sql/v3/`. Start with
 
 ## Database
 
-Uses the existing Supabase project `hejyndudxtinigbvzolj` and its `hotel`
-schema, so live data (rooms, bookings, guests, payments, staff) is untouched.
-The app reads and writes the same tables as the previous version.
+Runs on Firebase project `hotel-system-8d90a`: Firebase Auth for sign-in and
+Firestore for rooms, bookings, guests, payments, staff, settings and the tills.
+Every page loads `assets/js/fb.js` before `core.js`, and `core.js` sends all of
+its reads and writes through it, so the screens kept their calls.
 
-`assets/js/fb.js` and `assets/js/fb-config.js` are the Firebase foundation for
-project `hotel-system-8d90a`: a second data layer with its own Firestore rules.
-No page loads them yet, so the live app still runs entirely on Supabase. Wiring
-a screen to Firebase means switching that screen's calls to `window.FB`.
+`fb.js` maps the app's table names onto the Firestore collections in
+`firestore.rules` (room_types to roomTypes, pos_tabs to tabs, and so on) and
+resolves the embedded relations Firestore cannot join, such as
+`bookings?select=...,guests(full_name)`.
+
+Each console uses its own named Firebase app, so the desk, the tills and the
+manager can stay signed in side by side on one machine, which is what the old
+per-console session did.
+
+Setup, roles and rules are in `docs/FIREBASE-SETUP.md`. The Postgres work under
+`sql/` is the earlier Supabase plan and no longer describes the deployed stack.
 
 Run `sql/001_schema.sql`, `sql/002_rls.sql`, `sql/003_pos.sql` and `sql/004_seed_staff.sql` once, in that order, on a fresh project. On the current project only `003` and `004` are needed. `003` must be run once in the Supabase SQL editor before the
 restaurant and bar screen can take orders. Until then that screen shows a

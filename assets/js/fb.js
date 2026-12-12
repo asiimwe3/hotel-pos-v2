@@ -1,80 +1,266 @@
 // Derycode Hotel · Firebase data layer
-// Loaded as a module. Exposes window.FB with the same shape the screens need,
-// so views.js can move off Supabase without changing how it thinks.
-const SDK = "https://www.gstatic.com/firebasejs/10.12.2";
+// Loaded as a plain script before core.js, so the screens keep the same calls
+// they had against Supabase. Everything the app reads or writes now goes to
+// Firestore, and every read is gated by firestore.rules, not by this file.
+const FB_SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 
-let app, auth, db, api;
-const state = { uid: null, email: null, role: "none", staff: null };
+// PostgREST table name -> Firestore collection name. The rules file uses the
+// camelCase names, so the app's snake_case names are mapped here and the
+// screens stay untouched.
+const FB_TABLES = {
+  rooms: "rooms",
+  room_types: "roomTypes",
+  guests: "guests",
+  bookings: "bookings",
+  payments: "payments",
+  staff: "staff",
+  settings: "settings",
+  menu_categories: "menuCategories",
+  menu_items: "menuItems",
+  pos_tabs: "tabs",
+  pos_tab_items: "tabItems",
+};
 
-async function init() {
+// Relation name used in a select -> the field holding the foreign key.
+const FB_REL_FK = {
+  rooms: "room_id",
+  room_types: "room_type_id",
+  guests: "guest_id",
+  bookings: "booking_id",
+  staff: "staff_id",
+};
+
+const FB_NUMERIC = new Set(["amount", "rate", "deposit", "price", "qty", "base_rate", "sort_order", "total"]);
+
+window.FB = (function () {
   const cfg = window.HOTEL_FB || {};
-  if (!cfg.apiKey) throw new Error("No Firebase config found.");
-  const [appMod, authMod, fsMod] = await Promise.all([
-    import(`${SDK}/firebase-app.js`),
-    import(`${SDK}/firebase-auth.js`),
-    import(`${SDK}/firebase-firestore.js`),
-  ]);
-  app = appMod.initializeApp(cfg);
-  auth = authMod.getAuth(app);
-  db = fsMod.getFirestore(app);
-  api = { authMod, fsMod };
-  window.FB = { init, signIn, signOut, onChange, loadRole, list, get, create, update, remove, state, db, auth };
-  return window.FB;
-}
+  const state = { uid: null, email: null, role: "none", staff: null };
+  const cache = new Map(); // collection -> Map(id -> doc)
+  let app = null;
+  let auth = null;
+  let db = null;
+  let mods = null;
+  let booting = null;
 
-function onChange(fn) { return api.authMod.onAuthStateChanged(auth, fn); }
+  function collection(name) {
+    return FB_TABLES[name] || name;
+  }
 
-async function signIn(email, password) {
-  const cred = await api.authMod.signInWithEmailAndPassword(auth, email, password);
-  await loadRole();
-  return cred.user;
-}
+  async function init(name) {
+    if (app) return window.FB;
+    if (!cfg.apiKey) throw new Error("No Firebase config found in fb-config.js.");
+    booting = booting || (async () => {
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import(`${FB_SDK}/firebase-app.js`),
+        import(`${FB_SDK}/firebase-auth.js`),
+        import(`${FB_SDK}/firebase-firestore.js`),
+      ]);
+      mods = { appMod, authMod, fsMod };
+      // A named app per console keeps one signed-in user per screen, so the
+      // desk, the tills and the manager can stay open side by side.
+      app = appMod.initializeApp(cfg, name || "hotel");
+      auth = authMod.getAuth(app);
+      db = fsMod.getFirestore(app);
+      return window.FB;
+    })();
+    return booting;
+  }
 
-async function signOut() { await api.authMod.signOut(auth); state.role = "none"; state.staff = null; }
+  // Resolves with the signed-in user (or null) once Firebase has restored the
+  // saved session, so boot() never races the first auth callback.
+  function ready() {
+    return new Promise((resolve) => {
+      const stop = mods.authMod.onAuthStateChanged(auth, (user) => {
+        stop();
+        resolve(user);
+      });
+    });
+  }
 
-// The role lives in staff/{uid}. Rules read the same document, so the page and
-// the database always agree.
-async function loadRole() {
-  const user = auth.currentUser;
-  state.uid = user ? user.uid : null;
-  state.email = user ? user.email : null;
-  if (!user) { state.role = "none"; state.staff = null; return state; }
-  const snap = await api.fsMod.getDoc(api.fsMod.doc(db, "staff", user.uid));
-  state.staff = snap.exists() ? { id: snap.id, ...snap.data() } : null;
-  state.role = state.staff && state.staff.active !== false ? (state.staff.role || "none") : "none";
-  return state;
-}
+  function onChange(fn) {
+    return mods.authMod.onAuthStateChanged(auth, fn);
+  }
 
-const canManage = () => state.role === "ceo" || state.role === "manager";
-const canDeleteTx = () => state.role === "ceo";
+  function sessionUser() {
+    const u = auth && auth.currentUser;
+    return u ? { id: u.uid, email: u.email } : null;
+  }
 
-async function list(col, { where = [], order = null, limit = 500 } = {}) {
-  const q = [];
-  where.forEach(([field, op, value]) => q.push(api.fsMod.where(field, op, value)));
-  if (order) q.push(api.fsMod.orderBy(order[0], order[1] || "asc"));
-  q.push(api.fsMod.limit(limit));
-  const snap = await api.fsMod.getDocs(api.fsMod.query(api.fsMod.collection(db, col), ...q));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-}
+  function friendly(err) {
+    const code = (err && (err.code || err.message)) || "";
+    if (String(code).includes("permission-denied")) return new Error("Your role does not allow that.");
+    if (String(code).includes("unauthenticated")) return new Error("Session expired. Sign in again.");
+    if (String(code).includes("failed-precondition")) return new Error("This list needs a Firestore index. Check the browser console.");
+    if (String(code).includes("auth/invalid-credential") || String(code).includes("auth/wrong-password") || String(code).includes("auth/user-not-found")) return new Error("Email or password is wrong.");
+    if (String(code).includes("auth/too-many-requests")) return new Error("Too many attempts. Wait a minute and try again.");
+    if (String(code).includes("auth/network-request-failed")) return new Error("Cannot reach Firebase. Check the connection.");
+    return err instanceof Error ? err : new Error(String(code || "Firebase request failed."));
+  }
 
-async function get(col, id) {
-  const snap = await api.fsMod.getDoc(api.fsMod.doc(db, col, id));
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-}
+  async function signIn(email, password) {
+    try {
+      const cred = await mods.authMod.signInWithEmailAndPassword(auth, email, password);
+      await loadRole();
+      return cred.user;
+    } catch (err) {
+      throw friendly(err);
+    }
+  }
 
-async function create(col, data) {
-  const ref = await api.fsMod.addDoc(api.fsMod.collection(db, col), { ...data, createdAt: api.fsMod.serverTimestamp() });
-  return ref.id;
-}
+  async function signOut() {
+    try { if (auth) await mods.authMod.signOut(auth); } catch (e) { /* already out */ }
+    state.uid = null; state.email = null; state.role = "none"; state.staff = null;
+    cache.clear();
+  }
 
-async function update(col, id, patch) {
-  await api.fsMod.updateDoc(api.fsMod.doc(db, col, id), { ...patch, updatedAt: api.fsMod.serverTimestamp() });
-}
+  // The role lives in staff/{uid}. The rules read the same document, so the
+  // page and the database can never disagree about who may do what.
+  async function loadRole() {
+    const user = auth.currentUser;
+    state.uid = user ? user.uid : null;
+    state.email = user ? user.email : null;
+    if (!user) { state.role = "none"; state.staff = null; return state; }
+    let snap;
+    try {
+      snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
+    } catch (err) {
+      throw friendly(err);
+    }
+    state.staff = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    if (state.staff && !state.staff.user_id) state.staff.user_id = user.uid;
+    state.role = state.staff && state.staff.active !== false ? (state.staff.role || "none") : "none";
+    return state;
+  }
 
-async function remove(col, id) {
-  if (!canDeleteTx()) throw new Error("Only the CEO can delete a record.");
-  await api.fsMod.deleteDoc(api.fsMod.doc(db, col, id));
-}
+  function num(field, value) {
+    return FB_NUMERIC.has(field) && value !== "" && !isNaN(Number(value)) ? Number(value) : value;
+  }
 
-window.FB = { init, signIn, signOut, onChange, loadRole, list, get, create, update, remove, state, canManage, canDeleteTx };
-export { init, signIn, signOut, onChange, loadRole, list, get, create, update, remove, state, canManage, canDeleteTx };
+  function parseSelect(select) {
+    const rels = [];
+    const re = /([a-z_]+)\s*\(([^)]*)\)/gi;
+    let m;
+    while ((m = re.exec(select || ""))) rels.push({ rel: m[1], fields: m[2].split(",").map((s) => s.trim()).filter(Boolean) });
+    return rels;
+  }
+
+  async function docById(name, id) {
+    const col = collection(name);
+    if (!cache.has(col)) cache.set(col, new Map());
+    const box = cache.get(col);
+    if (box.has(id)) return box.get(id);
+    const snap = await mods.fs.getDoc(mods.fs.doc(db, col, id));
+    const row = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    box.set(id, row);
+    return row;
+  }
+
+  // Firestore has no joins, so the embedded relations the screens ask for
+  // (bookings?select=...,guests(full_name)) are resolved here by foreign key.
+  async function expand(rows, select) {
+    const rels = parseSelect(select);
+    if (!rels.length) return rows;
+    for (const { rel, fields } of rels) {
+      const fk = FB_REL_FK[rel] || `${rel.replace(/s$/, "")}_id`;
+      const ids = [...new Set(rows.map((r) => r[fk]).filter(Boolean))];
+      const found = new Map();
+      for (const id of ids) {
+        try { found.set(id, await docById(rel, id)); } catch (e) { found.set(id, null); }
+      }
+      rows.forEach((r) => {
+        const doc = r[fk] ? found.get(r[fk]) : null;
+        if (!doc) { r[rel] = null; return; }
+        const slim = {};
+        fields.forEach((f) => { slim[f] = doc[f]; });
+        r[rel] = slim;
+      });
+    }
+    return rows;
+  }
+
+  // A small PostgREST-shaped front over Firestore, so the screens keep writing
+  // api("bookings?select=...&order=created_at.desc&limit=200") and api("rooms?id=eq.7", {method:"PATCH"}).
+  async function api(path, opts = {}) {
+    if (!db) throw new Error("Firebase is not ready yet.");
+    const method = (opts.method || "GET").toUpperCase();
+    const [table, qs] = String(path).split("?");
+    const params = new URLSearchParams(qs || "");
+    const col = collection(table);
+    const body = opts.body || null;
+
+    try {
+      if (method === "GET") {
+        const select = params.get("select") || "*";
+        const limit = Number(params.get("limit") || 0) || 1000;
+        const order = params.get("order");
+        const filters = [];
+        for (const [field, raw] of params.entries()) {
+          if (["select", "order", "limit", "on_conflict", "offset"].includes(field)) continue;
+          const m = /^(eq|neq|lt|lte|gt|gte)\.(.*)$/.exec(raw);
+          if (m) filters.push({ field, op: m[1], value: m[2] });
+        }
+        const byId = filters.find((f) => f.field === "id" && f.op === "eq");
+        if (byId) {
+          const snap = await mods.fs.getDoc(mods.fs.doc(db, col, byId.value));
+          if (!snap.exists()) return [];
+          const row = { id: snap.id, ...snap.data() };
+          if (table === "staff" && !row.user_id) row.user_id = row.id;
+          return expand([row], select);
+        }
+        const ops = { eq: "==", neq: "!=", lt: "<", lte: "<=", gt: ">", gte: ">=" };
+        const clauses = filters.map((f) => mods.fs.where(f.field, ops[f.op], num(f.field, f.value)));
+        if (order) {
+          const [field, dir] = order.split(".");
+          clauses.push(mods.fs.orderBy(field, dir === "desc" ? "desc" : "asc"));
+        }
+        clauses.push(mods.fs.limit(limit));
+        const snap = await mods.fs.getDocs(mods.fs.query(mods.fs.collection(db, col), ...clauses));
+        let rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (table === "staff") rows.forEach((r) => { if (!r.user_id) r.user_id = r.id; });
+        // A setting can be stored as {key, value} or as a document named after the
+        // setting itself ({value}), so the key falls back to the document id.
+        if (table === "settings") rows.forEach((r) => { if (!r.key) r.key = r.id; });
+        return await expand(rows, select);
+      }
+
+      if (method === "POST") {
+        if (table === "settings" && body && body.key) {
+          // Settings are keyed by their name, which is what on_conflict=key meant.
+          await mods.fs.setDoc(mods.fs.doc(db, col, String(body.key)), { ...body, updated_at: new Date().toISOString() }, { merge: true });
+          return [{ ...body }];
+        }
+        const now = new Date().toISOString();
+        const payload = { created_at: now, ...body };
+        const ref = await mods.fs.addDoc(mods.fs.collection(db, col), payload);
+        return [{ id: ref.id, ...payload }];
+      }
+
+      if (method === "PATCH") {
+        const byId = [...params.entries()].find(([f, v]) => f === "id" && /^eq\./.test(v));
+        if (!byId) throw new Error("Updates need id=eq.<id>.");
+        const id = byId[1].slice(3);
+        const payload = { ...body, updated_at: new Date().toISOString() };
+        await mods.fs.updateDoc(mods.fs.doc(db, col, id), payload);
+        return null;
+      }
+
+      if (method === "DELETE") {
+        const byId = [...params.entries()].find(([f, v]) => f === "id" && /^eq\./.test(v));
+        if (!byId) throw new Error("Deletes need id=eq.<id>.");
+        await mods.fs.deleteDoc(mods.fs.doc(db, col, byId[1].slice(3)));
+        return null;
+      }
+      throw new Error(`Unsupported method ${method}.`);
+    } catch (err) {
+      throw friendly(err);
+    }
+  }
+
+  return {
+    init, ready, onChange, signIn, signOut, loadRole, sessionUser, api,
+    state,
+    get auth() { return auth; },
+    get db() { return db; },
+    tables: FB_TABLES,
+  };
+})();

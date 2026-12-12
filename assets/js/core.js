@@ -1,14 +1,15 @@
 // Derycode Hotel v2 — core: session, data access, formatting, boot.
 // Talks to Supabase REST in the `hotel` schema. No build step, no framework.
-const CFG = window.HOTEL_SB || {};
-const SCHEMA = "hotel";
 const MODE = document.body.dataset.mode || "desk";
 // One session per console, so three dashboards can stay signed in side by side
 // on the same machine, and a manager signing in never disturbs the front desk.
 const OUTLET = document.body.dataset.outlet || "";
 const SESSION_KEY = `dery.hotel.v2.${MODE}${OUTLET ? "." + OUTLET : ""}`;
+// Each console gets its own Firebase app instance, and therefore its own saved
+// sign-in, which is what the per-console session used to do by hand.
+const FB_APP = `hotel-${MODE}${OUTLET ? "-" + OUTLET : ""}`;
 
-let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+let session = null;
 const state = { rooms: [], bookings: [], guests: [], payments: [], staff: [], settings: {}, role: "none", me: null };
 
 const $ = (id) => document.getElementById(id);
@@ -19,58 +20,21 @@ const ref = (p) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 8).
 const dayKey = (v) => (v || "").slice(0, 10);
 const sum = (rows, fn) => rows.reduce((a, r) => a + Number(fn(r) || 0), 0);
 
-function headers(extra = {}) {
-  const h = { apikey: CFG.key, "Accept-Profile": SCHEMA, "Content-Profile": SCHEMA, "Content-Type": "application/json", ...extra };
-  if (session && session.access_token) h.Authorization = `Bearer ${session.access_token}`;
-  return h;
-}
-
-async function refreshSession() {
-  if (!session || !session.refresh_token) return false;
-  const res = await fetch(`${CFG.url}/auth/v1/token?grant_type=refresh_token`, {
-    method: "POST", headers: { apikey: CFG.key, "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: session.refresh_token }),
-  });
-  if (!res.ok) return false;
-  session = await res.json();
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return true;
-}
-
-async function api(path, opts = {}, retried = false) {
-  const res = await fetch(`${CFG.url}/rest/v1/${path}`, {
-    method: opts.method || "GET", headers: headers(opts.headers),
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  if (res.status === 401 && !retried) {
-    if (await refreshSession()) return api(path, opts, true);
-    signOut();
-    throw new Error("Session expired. Sign in again.");
-  }
-  if (!res.ok) {
-    const text = await res.text();
-    let msg = text;
-    try { const j = JSON.parse(text); msg = j.message || j.hint || text; } catch (e) {}
-    throw new Error(msg || `Request failed (${res.status})`);
-  }
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
-}
+// Every read and write goes through the Firebase layer in fb.js, which the
+// page loads first. The call shape is unchanged, so the screens did not move.
+const api = (path, opts) => FB.api(path, opts);
 
 async function signIn(email, password) {
-  const res = await fetch(`${CFG.url}/auth/v1/token?grant_type=password`, {
-    method: "POST", headers: { apikey: CFG.key, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error_description || body.msg || "Sign in failed.");
-  session = body;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  await FB.init(FB_APP);
+  await FB.signIn(email, password);
+  session = { user: FB.sessionUser() };
+  localStorage.removeItem(SESSION_KEY);
 }
 
 function signOut() {
   session = null;
   localStorage.removeItem(SESSION_KEY);
+  if (window.FB) FB.signOut();
   if ($("app")) $("app").hidden = true;
   if ($("login")) $("login").hidden = false;
   if ($("denied")) $("denied").hidden = true;
@@ -170,7 +134,10 @@ function applyRole() {
 }
 
 async function boot() {
-  if (!session) { $("login").hidden = false; return; }
+  await FB.init(FB_APP);
+  const user = await FB.ready();
+  if (!user) { $("login").hidden = false; return; }
+  session = { user: FB.sessionUser() };
   $("login").hidden = true;
   try {
     await loadData();
