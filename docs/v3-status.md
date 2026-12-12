@@ -28,6 +28,21 @@ should be pointed at a staging project, not the live one.
 | Staging project with a copy of the live data | Blocked: the Supabase access token in this workspace is expired. Needs a fresh token from supabase.com/dashboard/account/tokens. |
 | Mobile money, SMS and WhatsApp accounts | Blocked on the owner: these need the hotel's legal details and a provider choice. |
 
+## Proven on a clean Postgres, 12 Dec 2026
+
+`sql/v3/apply_on_live.sql` is the six migration files in one paste for the
+Supabase SQL editor (070 lockdown deliberately left out). On Postgres 17 with
+`btree_gist`:
+
+1. `001`, `002`, `003`, then the bundle apply cleanly and build 25 tables in `hotel`.
+2. Running the bundle a second time changes nothing and raises no error.
+3. `sql/v3/tests/10_tests.sql` passes after both the first and the second pass.
+
+The live project still has none of those tables (only a stray `hotel.audit_log`
+from an earlier partial attempt), so v3 has not been applied there yet. Creating
+the staging project and copying the live data still needs a fresh Supabase access
+token.
+
 ## What the migration adds
 
 ```
