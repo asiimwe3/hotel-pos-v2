@@ -48,9 +48,14 @@ The rebuild described in the v3 plan lives in `sql/v3/`. Start with
 
 ## Database
 
-Uses the existing firebase project and the `hotel` schema, so live data
-(rooms, bookings, guests, payments, staff) is untouched. The app reads and
-writes the same tables as the previous version.
+Uses the existing Supabase project `hejyndudxtinigbvzolj` and its `hotel`
+schema, so live data (rooms, bookings, guests, payments, staff) is untouched.
+The app reads and writes the same tables as the previous version.
+
+`assets/js/fb.js` and `assets/js/fb-config.js` are the Firebase foundation for
+project `hotel-system-8d90a`: a second data layer with its own Firestore rules.
+No page loads them yet, so the live app still runs entirely on Supabase. Wiring
+a screen to Firebase means switching that screen's calls to `window.FB`.
 
 Run `sql/001_schema.sql`, `sql/002_rls.sql`, `sql/003_pos.sql` and `sql/004_seed_staff.sql` once, in that order, on a fresh project. On the current project only `003` and `004` are needed. `003` must be run once in the Supabase SQL editor before the
 restaurant and bar screen can take orders. Until then that screen shows a
