@@ -48,7 +48,7 @@ The rebuild described in the v3 plan lives in `sql/v3/`. Start with
 
 ## Database
 
-Uses the existing Supabase project and the `hotel` schema, so live data
+Uses the existing firebase project and the `hotel` schema, so live data
 (rooms, bookings, guests, payments, staff) is untouched. The app reads and
 writes the same tables as the previous version.
 
