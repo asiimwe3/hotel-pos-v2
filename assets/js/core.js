@@ -2,11 +2,13 @@
 // Talks to Supabase REST in the `hotel` schema. No build step, no framework.
 const CFG = window.HOTEL_SB || {};
 const SCHEMA = "hotel";
-const SESSION_KEY = "dery.hotel.v2";
+const MODE = document.body.dataset.mode || "desk";
+// One session per console, so three dashboards can stay signed in side by side
+// on the same machine, and a manager signing in never disturbs the front desk.
+const SESSION_KEY = `dery.hotel.v2.${MODE}`;
 
 let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
 const state = { rooms: [], bookings: [], guests: [], payments: [], staff: [], settings: {}, role: "none", me: null };
-const MODE = document.body.dataset.mode || "desk";
 
 const $ = (id) => document.getElementById(id);
 const money = (n) => `${state.settings.currency || "UGX"} ${Number(n || 0).toLocaleString()}`;

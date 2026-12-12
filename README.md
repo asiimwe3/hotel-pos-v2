@@ -3,9 +3,15 @@
 Rebuild of the hotel system: three consoles, one database, no framework, no build step.
 Deployed from this repo to GitHub Pages.
 
-- Front desk: https://asiimwe3.github.io/hotel-pos-v2/
+Each console has its own link, for its own computer:
+
+- Front desk: https://asiimwe3.github.io/hotel-pos-v2/desk.html
 - Manager: https://asiimwe3.github.io/hotel-pos-v2/manager.html
-- Directors: https://asiimwe3.github.io/hotel-pos-v2/admin.html
+- Directors: https://asiimwe3.github.io/hotel-pos-v2/directors.html
+
+index.html and admin.html still work as aliases. Each console keeps its own
+session, so three dashboards can be open and signed in on one machine without
+knocking each other out.
 
 ## Structure
 
