@@ -58,13 +58,18 @@ function renderRack() {
       actions.push(`<button class="mini ghost" data-act="book" data-id="${r.id}">Book</button>`);
     }
     actions.push(`<button class="mini ghost" data-act="house" data-id="${r.id}" data-clean="${r.cleaning_status}">${r.cleaning_status === "Dirty" ? "Mark clean" : "Mark dirty"}</button>`);
+    if (state.role === "ceo") actions.push(`<button class="mini ghost" data-act="del-room" data-id="${r.id}">Remove</button>`);
     return `<div class="tile ${TILE_CLASS(r)}">
       <div class="tile-top"><strong>${esc(r.room_number)}</strong><span class="tag">${TILE_TAG(r)}</span></div>
       <p class="muted">${esc(r.room_types ? r.room_types.name : "Room")}${r.room_types ? " · " + money(r.room_types.base_rate) : ""}</p>
       ${stay ? `<p>${esc(stay.guests ? stay.guests.full_name : "Guest")}</p><p class="muted">out ${esc(stay.departure_date)} · due ${money(Math.max(0, balanceOf(stay)))}</p>` : due ? `<p class="muted">Arriving ${esc(due.arrival_date)} · ${esc(due.guests ? due.guests.full_name : "")}</p>` : `<p class="muted">No booking</p>`}
       <div class="tile-actions">${actions.join("")}</div>
     </div>`;
-  }).join("") || `<div class="empty"><strong>No rooms yet</strong>Add a room to start.</div>`;
+  }).join("") || `<div class="empty">
+    <strong>No rooms yet</strong>
+    <p>This hotel is empty. Rooms are not created for you: the office that runs the desk adds each room here, and it appears on the rack straight away.</p>
+    <button class="primary" data-act="new-room">Add the first room</button>
+  </div>`;
 }
 
 function renderBookings() {
@@ -217,6 +222,12 @@ async function act(name, id, el) {
       const role = el.value;
       await api(`staff?id=eq.${id}`, { method: "PATCH", body: { role, active: role !== "none" } });
     }
+    if (name === "new-room") return roomModal();
+    if (name === "del-room") {
+      if (state.role !== "ceo") return alert("Only the CEO can remove a room.");
+      if (!confirm("Remove this room from the rack? Past bookings and payments stay in the history.")) return;
+      await api(`rooms?id=eq.${id}`, { method: "DELETE" });
+    }
     if (name === "pay") return paymentModal(id);
     if (name === "book") return bookingModal(id);
     await loadData(); renderConsole();
@@ -269,14 +280,29 @@ function guestModal() {
 }
 
 function roomModal() {
+  const types = [];
+  state.rooms.forEach((r) => {
+    if (r.room_types && !types.find((t) => t.id === r.room_type_id)) {
+      types.push({ id: r.room_type_id, name: r.room_types.name, rate: Number(r.room_types.base_rate) || 0 });
+    }
+  });
+  const opts = types.map((t) => ({ value: t.id, label: `${t.name} · ${money(t.rate)}` }));
+  opts.push({ value: "__new", label: "New room type" });
   openModal("Add room", [
     { name: "room_number", label: "Room number", required: true },
-    { name: "type", label: "Room type", type: "select", options: ["Standard", "Deluxe", "Suite"].map((t) => ({ value: t, label: t })) },
-    { name: "rate", label: "Rate", type: "number", step: "1000", value: 180000 },
+    { name: "room_type_id", label: "Room type", type: "select", options: opts },
+    { name: "type_name", label: "New type name (only if adding a type)" },
+    { name: "rate", label: "Rate for the new type", type: "number", step: "1000", value: 180000 },
   ], async () => {
     const f = fieldValues();
-    const [t] = await api("room_types?select=*", { method: "POST", headers: { Prefer: "return=representation" }, body: { name: f.type, base_rate: Number(f.rate) } });
-    await api("rooms", { method: "POST", body: { room_number: f.room_number, room_type_id: t.id, status: "Available", cleaning_status: "Ready" } });
+    let typeId = f.room_type_id;
+    if (!typeId || typeId === "__new") {
+      const name = (f.type_name || "").trim();
+      if (!name) return alert("Give the new room type a name, or pick an existing type.");
+      const [t] = await api("room_types?select=*", { method: "POST", headers: { Prefer: "return=representation" }, body: { name, base_rate: Number(f.rate) || 0 } });
+      typeId = t.id;
+    }
+    await api("rooms", { method: "POST", body: { room_number: f.room_number.trim(), room_type_id: typeId, status: "Available", cleaning_status: "Ready" } });
     closeModal(); await loadData(); renderConsole();
   });
 }
