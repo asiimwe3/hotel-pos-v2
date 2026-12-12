@@ -30,7 +30,7 @@
     s.ready = Boolean(cats && menu && tabs && lines);
     s.notice = s.ready
       ? ""
-      : "The restaurant and bar tables are not in this database yet. Run sql/003_restaurant_bar.sql in the Supabase SQL editor once, then reload this page. The hotel side keeps working meanwhile.";
+      : "The restaurant and bar tables are not in this database yet. Run sql/003_pos.sql in the Supabase SQL editor once, then reload this page. The hotel side keeps working meanwhile.";
     if (s.sel.tab && !s.tabs.some((t) => t.id === s.sel.tab && t.status === "Open")) s.sel.tab = null;
   }
 
