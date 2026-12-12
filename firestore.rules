@@ -16,7 +16,16 @@ service cloud.firestore {
 
     // Staff records carry the role. Only the CEO edits them.
     match /staff/{uid} {
+      // Anyone signed in can read their own record, which is how a brand new
+      // account learns it has no role yet. The full list stays with staff.
+      allow read: if request.auth != null && request.auth.uid == uid;
       allow read: if active();
+      // Self sign-up may create its own record, but only in the pending shape:
+      // no role and not active. Only the CEO can turn that into a real role.
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.role == 'none'
+        && request.resource.data.active == false
+        && request.resource.data.user_id == uid;
       allow write: if ceo();
     }
 

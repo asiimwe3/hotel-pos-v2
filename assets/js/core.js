@@ -31,6 +31,12 @@ async function signIn(email, password) {
   localStorage.removeItem(SESSION_KEY);
 }
 
+async function signUp(fullName, email, password) {
+  await FB.init(FB_APP);
+  await FB.signUp(email, password, fullName);
+  session = { user: FB.sessionUser() };
+}
+
 function signOut() {
   session = null;
   localStorage.removeItem(SESSION_KEY);
@@ -124,7 +130,7 @@ function applyRole() {
     if ($("denied")) {
       $("denied").hidden = false;
       $("denied-msg").textContent = state.role === "none"
-        ? "This account has no hotel role yet. Ask the CEO to give it one."
+        ? "This account is waiting for a role. A manager or the CEO gives you one in the staff list, then sign in again."
         : MODE === "admin" ? `The directors console is for the CEO and directors only. You are signed in as ${label}.`
         : `The manager console is for the manager and the CEO. You are signed in as ${label}.`;
     }
@@ -159,5 +165,29 @@ document.addEventListener("DOMContentLoaded", () => {
     catch (err) { $("login-error").textContent = err.message; }
   });
   ["signout", "denied-out"].forEach((id) => { const el = $(id); if (el) el.addEventListener("click", signOut); });
+
+  // Staff create their own sign-in here; the role comes later, from the staff list.
+  const showSignup = $("show-signup"), showLogin = $("show-login");
+  if (showSignup) showSignup.addEventListener("click", () => { $("login").hidden = true; $("signup").hidden = false; });
+  if (showLogin) showLogin.addEventListener("click", () => { $("signup").hidden = true; $("login").hidden = false; $("signup-error").textContent = ""; });
+
+  const signupForm = $("signup-form");
+  if (signupForm) signupForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("signup-error").textContent = "";
+    const btn = signupForm.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      await signUp($("su-name").value.trim(), $("su-email").value.trim(), $("su-password").value);
+      $("signup").hidden = true;
+      $("app").hidden = true;
+      $("denied").hidden = false;
+      $("denied-msg").textContent = "Account created. A manager or the CEO gives you a role in the staff list, then sign in again.";
+    } catch (err) {
+      $("signup-error").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
   boot();
 });

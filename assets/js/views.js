@@ -163,11 +163,16 @@ function renderDashboard() {
   }
 }
 
+const ROLES = ["none", "receptionist", "manager", "ceo"];
+const ROLE_LABEL = { none: "No role yet", receptionist: "Reception desk", manager: "Manager", ceo: "CEO and directors" };
+
 function renderStaff() {
   const rows = state.staff.map((s) => `<tr><td><strong>${esc(s.full_name || s.email)}</strong></td><td>${esc(s.email)}</td>
-    <td><span class="tag">${esc(s.role)}</span></td>
-    <td>${s.active ? "Active" : "Suspended"}</td>
-    <td>${isCeo() ? `<button class="mini ghost" data-act="toggle-staff" data-id="${s.id}" data-active="${s.active}">${s.active ? "Suspend" : "Restore"}</button>` : ""}</td></tr>`);
+    <td>${isCeo()
+      ? `<select class="mini" data-act="set-role" data-id="${s.id}">${ROLES.map((r) => `<option value="${r}"${(s.role || "none") === r ? " selected" : ""}>${esc(ROLE_LABEL[r])}</option>`).join("")}</select>`
+      : `<span class="tag">${esc(ROLE_LABEL[s.role] || s.role)}</span>`}</td>
+    <td>${s.active ? "Active" : (s.role && s.role !== "none" ? "Suspended" : "Waiting for a role")}</td>
+    <td>${isCeo() ? `<button class="mini ghost" data-act="toggle-staff" data-id="${s.id}" data-active="${s.active}">${s.active ? "Suspend" : "Activate"}</button>` : ""}</td></tr>`);
   $("tbl-staff").innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="5" class="empty">No staff yet.</td></tr>`}</tbody>`;
 }
 
@@ -206,6 +211,11 @@ async function act(name, id, el) {
     }
     if (name === "toggle-staff") {
       await api(`staff?id=eq.${id}`, { method: "PATCH", body: { active: el.dataset.active !== "true" } });
+    }
+    if (name === "set-role") {
+      // Giving someone a role is the approval step: they can work straight away.
+      const role = el.value;
+      await api(`staff?id=eq.${id}`, { method: "PATCH", body: { role, active: role !== "none" } });
     }
     if (name === "pay") return paymentModal(id);
     if (name === "book") return bookingModal(id);
@@ -281,6 +291,12 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "btn-new-booking") return bookingModal(null);
   if (e.target.id === "btn-new-payment") return paymentModal(null);
   if (e.target.id === "modal-cancel") return closeModal();
+});
+
+// The role picker is a select, so it reports on change rather than on click.
+document.addEventListener("change", (e) => {
+  const picker = e.target.closest("select[data-act]");
+  if (picker) act(picker.dataset.act, picker.dataset.id, picker);
 });
 
 document.addEventListener("submit", (e) => {

@@ -12,11 +12,12 @@ Firestore starts locked.
 
 1. Build, Firestore Database, Create database, production mode, location eur3.
 2. Build, Authentication, Get started, Sign-in method, Email/Password, Enable.
-3. Build, Authentication, Users, Add user, three times:
-   - desk@derycode.online
-   - manager@derycode.online
+3. Build, Authentication, Users, Add user, once, for the CEO:
    - ceo@derycode.online
-   Use the same passwords you already use. Copy each user's UID.
+
+   That first account has to exist before anyone can approve anybody, so it is
+   made by hand. Every other member of staff creates their own account from the
+   sign-in screen: "New staff? Create an account". Copy the CEO user's UID.
 
 ## 2. Give each user a role
 
@@ -35,6 +36,20 @@ document must carry them.
 
 Without a staff document the user signs in but every screen refuses them, which
 is deliberate: the role is data, not a guess from the email.
+
+## 2b. How staff join
+
+1. A member of staff opens any console and taps "New staff? Create an account",
+   then gives their name, email and a password of at least six characters.
+2. That creates a Firebase Auth user plus a `staff/{uid}` document with
+   `role: "none"` and `active: false`. The rules only allow that exact shape, so
+   signing yourself up can never hand you a role.
+3. The account lands on "waiting for a role" and can reach nothing else.
+4. The CEO opens the staff list and picks a role in the picker. That one choice
+   sets the role and activates the account, and the person can sign in and work.
+
+The CEO keeps a Suspend/Activate button per person. Nobody can promote
+themselves: only the CEO can write a role.
 
 ## 3. Publish the rules
 

@@ -92,6 +92,10 @@ window.FB = (function () {
     if (String(code).includes("unauthenticated")) return new Error("Session expired. Sign in again.");
     if (String(code).includes("failed-precondition")) return new Error("This list needs a Firestore index. Check the browser console.");
     if (String(code).includes("auth/invalid-credential") || String(code).includes("auth/wrong-password") || String(code).includes("auth/user-not-found")) return new Error("Email or password is wrong.");
+    if (String(code).includes("auth/weak-password")) return new Error("Use a password of at least 6 characters.");
+    if (String(code).includes("auth/email-already-in-use")) return new Error("That email already has an account. Sign in instead.");
+    if (String(code).includes("auth/invalid-email")) return new Error("That email address does not look right.");
+    if (String(code).includes("auth/operation-not-allowed")) return new Error("Email sign-up is turned off in the Firebase console.");
     if (String(code).includes("auth/too-many-requests")) return new Error("Too many attempts. Wait a minute and try again.");
     if (String(code).includes("auth/network-request-failed")) return new Error("Cannot reach Firebase. Check the connection.");
     return err instanceof Error ? err : new Error(String(code || "Firebase request failed."));
@@ -100,6 +104,35 @@ window.FB = (function () {
   async function signIn(email, password) {
     try {
       const cred = await mods.authMod.signInWithEmailAndPassword(auth, email, password);
+      await loadRole();
+      return cred.user;
+    } catch (err) {
+      throw friendly(err);
+    }
+  }
+
+  // Staff create their own sign-in. The account is created in Firebase Auth and
+  // gets a staff document with no role and active false, so it can sign in but
+  // reach nothing until a manager or the CEO gives it a role.
+  async function signUp(email, password, fullName) {
+    try {
+      const cred = await mods.authMod.createUserWithEmailAndPassword(auth, email, password);
+      const name = (fullName || "").trim();
+      if (name) { try { await mods.authMod.updateProfile(cred.user, { displayName: name }); } catch (e) { /* cosmetic */ } }
+      try {
+        await mods.fs.setDoc(mods.fs.doc(db, "staff", cred.user.uid), {
+          user_id: cred.user.uid,
+          email: cred.user.email,
+          full_name: name || cred.user.email,
+          role: "none",
+          active: false,
+          created_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        // Publishing the rules is what lets this write through. The account
+        // still exists, so a denied write is not a failed sign-up.
+        if (!String(err && (err.code || err.message)).includes("permission-denied")) throw err;
+      }
       await loadRole();
       return cred.user;
     } catch (err) {
@@ -257,7 +290,7 @@ window.FB = (function () {
   }
 
   return {
-    init, ready, onChange, signIn, signOut, loadRole, sessionUser, api,
+    init, ready, onChange, signIn, signUp, signOut, loadRole, sessionUser, api,
     state,
     get auth() { return auth; },
     get db() { return db; },

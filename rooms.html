@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Derycode Hotel · Room management</title>
 <meta name="theme-color" content="#0d1a29">
-<link rel="stylesheet" href="assets/css/app.css?v=20261212b">
+<link rel="stylesheet" href="assets/css/app.css?v=20261212c">
 </head>
 <body data-mode="rooms">
 
@@ -18,6 +18,21 @@
     <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
     <button type="submit" class="primary">Sign in</button>
     <p id="login-error" class="error"></p>
+    <p class="switch"><button type="button" id="show-signup" class="link">New staff? Create an account</button></p>
+  </form>
+</div>
+
+<div id="signup" class="login" hidden>
+  <form id="signup-form" class="login-card">
+    <div class="mark">DH</div>
+    <h1>Create your account</h1>
+    <p class="sub">A manager or the CEO gives you a role once you have signed up.</p>
+    <label>Full name<input id="su-name" type="text" autocomplete="name" required></label>
+    <label>Email<input id="su-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="su-password" type="password" autocomplete="new-password" minlength="6" required></label>
+    <button type="submit" class="primary">Create account</button>
+    <p id="signup-error" class="error"></p>
+    <p class="switch"><button type="button" id="show-login" class="link">Back to sign in</button></p>
   </form>
 </div>
 
@@ -89,10 +104,10 @@
   </form>
 </div>
 
-<script src="assets/js/fb-config.js?v=20261212b"></script>
-<script src="assets/js/fb.js?v=20261212b"></script>
-<script src="assets/js/core.js?v=20261212b"></script>
-<script src="assets/js/views.js?v=20261212b"></script>
-<script src="assets/js/pos.js?v=20261212b"></script>
+<script src="assets/js/fb-config.js?v=20261212c"></script>
+<script src="assets/js/fb.js?v=20261212c"></script>
+<script src="assets/js/core.js?v=20261212c"></script>
+<script src="assets/js/views.js?v=20261212c"></script>
+<script src="assets/js/pos.js?v=20261212c"></script>
 </body>
 </html>
