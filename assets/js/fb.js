@@ -1,10 +1,10 @@
 // Derycode Hotel · Firebase data layer
 // Loaded as a plain script before core.js, so the screens keep the same calls
-// they had against Supabase. Everything the app reads or writes now goes to
+// the screens already use. Everything the app reads or writes goes to
 // Firestore, and every read is gated by firestore.rules, not by this file.
 const FB_SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 
-// PostgREST table name -> Firestore collection name. The rules file uses the
+// App table name -> Firestore collection name. The rules file uses the
 // camelCase names, so the app's snake_case names are mapped here and the
 // screens stay untouched.
 const FB_TABLES = {
@@ -211,7 +211,7 @@ window.FB = (function () {
     return rows;
   }
 
-  // A small PostgREST-shaped front over Firestore, so the screens keep writing
+  // A small query-shaped front over Firestore, so the screens keep writing
   // api("bookings?select=...&order=created_at.desc&limit=200") and api("rooms?id=eq.7", {method:"PATCH"}).
   async function api(path, opts = {}) {
     if (!db) throw new Error("Firebase is not ready yet.");

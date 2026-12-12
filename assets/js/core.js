@@ -1,5 +1,5 @@
 // Derycode Hotel v2 — core: session, data access, formatting, boot.
-// Talks to Supabase REST in the `hotel` schema. No build step, no framework.
+// Talks to Firebase (Auth + Firestore) through assets/js/fb.js. No build step, no framework.
 const MODE = document.body.dataset.mode || "desk";
 // One session per console, so three dashboards can stay signed in side by side
 // on the same machine, and a manager signing in never disturbs the front desk.

@@ -18,14 +18,12 @@ knocking each other out.
 ```
 index.html manager.html admin.html   the three consoles
 assets/css/app.css                   design system
-assets/js/config.js                  Supabase URL + publishable key
-assets/js/core.js                    session, REST access, metrics, boot
+assets/js/fb-config.js               Firebase project config (public)
+assets/js/fb.js                      Firebase Auth + Firestore data layer
+assets/js/core.js                    session, data access, metrics, boot
 assets/js/views.js                   screens and actions
 assets/js/pos.js                     restaurant and bar, shared by all three
-sql/001_schema.sql                   base tables, reproducible
-sql/002_rls.sql                      row level security reference
-sql/003_pos.sql                      restaurant and bar tables + policies
-sql/004_seed_staff.sql               roles for the three logins, hotel name and currency
+firestore.rules                      the security boundary, per collection and role
 ```
 
 ## The five screens
@@ -40,11 +38,10 @@ sql/004_seed_staff.sql               roles for the three logins, hotel name and 
 
 Every page links to the other four from its header.
 
-## v3
+## Roles
 
-The rebuild described in the v3 plan lives in `sql/v3/`. Start with
-`docs/v3-status.md` for what is built, what is tested and what is still open, and
-`docs/permissions.md` for the ten roles.
+Three roles exist today: `ceo`, `manager`, `receptionist`. A role lives on the
+signed-in user's document in the `staff` collection. See `docs/permissions.md`.
 
 ## Database
 
@@ -62,15 +59,13 @@ Each console uses its own named Firebase app, so the desk, the tills and the
 manager can stay signed in side by side on one machine, which is what the old
 per-console session did.
 
-Setup, roles and rules are in `docs/FIREBASE-SETUP.md`. The Postgres work under
-`sql/` is the earlier Supabase plan and no longer describes the deployed stack.
-
-Run `sql/001_schema.sql`, `sql/002_rls.sql`, `sql/003_pos.sql` and `sql/004_seed_staff.sql` once, in that order, on a fresh project. On the current project only `003` and `004` are needed. `003` must be run once in the Supabase SQL editor before the
-restaurant and bar screen can take orders. Until then that screen shows a
-setup notice and the hotel side works normally.
+Setup, roles and rules are in `docs/FIREBASE-SETUP.md`, and the collections are
+described in `docs/DATA-MODEL.md`. Restaurant and bar orders need `menuCategories`
+and `menuItems` in Firestore; until those exist that screen shows a setup notice
+and the hotel side works normally.
 
 ## Rules the code follows
 
 - No invented data. No seeded dishes, prices or figures.
-- Role separation comes from the `staff` table, enforced by RLS as well as the page.
-- The POS loader fails soft so a missing table cannot take the consoles down.
+- Role separation comes from the `staff` collection, enforced by `firestore.rules` as well as the page.
+- The POS loader fails soft so a missing collection cannot take the consoles down.
