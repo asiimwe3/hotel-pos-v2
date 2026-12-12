@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0d1a29">
 <link rel="stylesheet" href="assets/css/app.css?v=20261211b">
 </head>
-<body data-mode="desk" data-outlet="restaurant">
+<body data-mode="pos" data-outlet="restaurant">
 
 <div id="login" class="login">
   <form id="login-form" class="login-card">
@@ -18,7 +18,6 @@
     <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
     <button type="submit" class="primary">Sign in</button>
     <p id="login-error" class="error"></p>
-    <p class="sub" style="margin-top:14px;font-size:12px"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="admin.html">CEO</a></p>
   </form>
 </div>
 
@@ -35,20 +34,31 @@
   <header class="bar">
     <div class="brand">
       <span class="mark small">DH</span>
-      <div><h1 id="hotel-name">Restaurant</h1><p class="sub" id="who"></p></div>
+      <div><h1 id="hotel-name">Front desk</h1><p class="sub" id="who"></p></div>
     </div>
     <nav class="tabs">
-      <button class="tab active" data-view="pos">Restaurant</button>
+      
+      
+      
+      
+      <button class="tab" data-view="pos">Restaurant &amp; bar</button>
     </nav>
     <div class="controls">
-      <span class="cross"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="admin.html">CEO</a></span>
       <span id="sync-pill" class="pill">connecting</span>
       <button id="signout" class="ghost">Sign out</button>
     </div>
   </header>
   <main>
-    <section id="view-pos" class="view">
-      <div class="section-head"><h2>Restaurant POS</h2><div class="row" id="pos-tools"></div></div>
+    
+
+    
+
+    
+
+    
+
+    <section id="view-pos" class="view" hidden>
+      <div class="section-head"><h2>Restaurant and bar</h2><div class="row" id="pos-tools"></div></div>
       <div id="pos-body"></div>
     </section>
   </main>

@@ -5,7 +5,8 @@ const SCHEMA = "hotel";
 const MODE = document.body.dataset.mode || "desk";
 // One session per console, so three dashboards can stay signed in side by side
 // on the same machine, and a manager signing in never disturbs the front desk.
-const SESSION_KEY = `dery.hotel.v2.${MODE}`;
+const OUTLET = document.body.dataset.outlet || "";
+const SESSION_KEY = `dery.hotel.v2.${MODE}${OUTLET ? "." + OUTLET : ""}`;
 
 let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
 const state = { rooms: [], bookings: [], guests: [], payments: [], staff: [], settings: {}, role: "none", me: null };
@@ -117,6 +118,9 @@ const balanceOf = (b) => Number(b.rate || 0) - paidFor(b.id);
 const inHouse = () => state.bookings.filter((b) => b.status === "Checked In");
 const canManage = () => state.role === "ceo" || state.role === "manager";
 const isCeo = () => state.role === "ceo";
+// Deleting or voiding a transaction is the CEO's right alone. The manager
+// runs the hotel and its settings but cannot destroy the books.
+const canDeleteTx = () => state.role === "ceo";
 
 function metrics() {
   const t = today(), m = t.slice(0, 7);

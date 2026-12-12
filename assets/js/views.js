@@ -9,7 +9,9 @@ function show(name) {
 }
 
 function renderConsole() {
-  if (MODE === "desk") {
+  if (view === "settings") { renderSettings(); return; }
+  if (MODE === "pos") { if (window.POS) POS.render(); return; }
+  if (MODE === "desk" || MODE === "rooms") {
     if (view === "desk") renderRack();
     if (view === "bookings") renderBookings();
     if (view === "guests") renderGuests();
@@ -73,7 +75,7 @@ function renderBookings() {
     <td>${esc(b.arrival_date)}</td><td>${esc(b.departure_date)}</td>
     <td><span class="tag">${esc(b.status)}</span></td>
     <td class="num">${money(b.rate)}</td><td class="num">${money(Math.max(0, balanceOf(b)))}</td>
-    <td>${["Confirmed", "Checked In"].includes(b.status) && MODE === "desk" ? `<button class="mini ghost" data-act="${b.status === "Confirmed" ? "checkin-b" : "checkout-b"}" data-id="${b.id}">${b.status === "Confirmed" ? "Check in" : "Check out"}</button>` : ""}</td>
+    <td>${["Confirmed", "Checked In"].includes(b.status) && ["desk","rooms"].includes(MODE) ? `<button class="mini ghost" data-act="${b.status === "Confirmed" ? "checkin-b" : "checkout-b"}" data-id="${b.id}">${b.status === "Confirmed" ? "Check in" : "Check out"}</button>` : ""}</td>
   </tr>`);
   $("tbl-bookings").outerHTML = table([
     { label: "Booking" }, { label: "Guest" }, { label: "Room" }, { label: "Arrival" }, { label: "Departure" },
@@ -286,4 +288,49 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!modalSave) return;
   Promise.resolve(modalSave()).catch((err) => alert(err.message));
+});
+
+// ── settings (manager and CEO only) ─────────────────────────────────────────
+function renderSettings() {
+  const el = $("settings-body");
+  if (!el) return;
+  const types = state.rooms.filter((r) => r.room_types).reduce((acc, r) => {
+    if (!acc.find((t) => t.id === r.room_type_id)) acc.push({ id: r.room_type_id, name: r.room_types.name, rate: r.room_types.base_rate });
+    return acc;
+  }, []);
+  el.innerHTML = `
+    <div class="table-wrap" style="padding:16px;max-width:620px">
+      <h3 style="margin-top:0">Hotel</h3>
+      <label>Hotel name<input id="set-name" value="${esc(state.settings.hotel_name || "Derycode Hotel")}"></label>
+      <label>Currency<input id="set-currency" value="${esc(state.settings.currency || "UGX")}"></label>
+      <div class="row" style="margin-top:14px"><button class="primary" data-set="hotel">Save settings</button></div>
+      <p class="sub" style="margin-top:10px">Managers and the CEO can change these. The front desk cannot.</p>
+    </div>
+    <div class="table-wrap" style="margin-top:16px">
+      <h3 style="margin:0;padding:14px 14px 0">Room rates</h3>
+      <table><thead><tr><th>Room type</th><th class="num">Rate per night</th><th></th></tr></thead><tbody>
+        ${types.map((t) => `<tr><td>${esc(t.name)}</td>
+          <td class="num"><input id="rate-${t.id}" type="number" step="1000" value="${Number(t.rate || 0)}" style="width:150px"></td>
+          <td><button class="mini" data-set="rate" data-id="${t.id}">Save</button></td></tr>`).join("")}
+      </tbody></table>
+    </div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-set]");
+  if (!b) return;
+  try {
+    if (b.dataset.set === "hotel") {
+      const name = $("set-name").value.trim();
+      const currency = $("set-currency").value.trim().toUpperCase();
+      await Promise.all([
+        api("settings", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: { key: "hotel_name", value: name } }),
+        api("settings", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: { key: "currency", value: currency } }),
+      ]);
+      await boot();
+    } else if (b.dataset.set === "rate") {
+      await api(`room_types?id=eq.${b.dataset.id}`, { method: "PATCH", body: { base_rate: Number($("rate-" + b.dataset.id).value) } });
+      await boot();
+    }
+  } catch (err) { alert(err.message); }
 });

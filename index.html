@@ -3,100 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Derycode Hotel · Front desk</title>
+<title>Derycode Hotel · Screens</title>
 <meta name="theme-color" content="#0d1a29">
-<link rel="stylesheet" href="assets/css/app.css?v=20261211b">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  body { background: radial-gradient(circle at 20% 10%, #1b2c42, #0f1724 60%); min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .launch { width: 100%; max-width: 720px; }
+  .launch h1 { color: #fff; font-size: 24px; letter-spacing: -.02em; }
+  .launch > p { color: #9fb0c4; margin: 6px 0 22px; font-size: 14px; }
+  .screens { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .screen { display: block; background: #fff; border-radius: 14px; padding: 18px; text-decoration: none; color: #16202e; box-shadow: 0 18px 40px rgba(6,12,20,.35); border-left: 4px solid #c39b52; transition: transform .15s ease; }
+  .screen:hover { transform: translateY(-2px); }
+  .screen strong { display: block; font-size: 16px; margin-bottom: 4px; }
+  .screen span { color: #63707f; font-size: 13px; line-height: 1.45; }
+  .screen em { display: inline-block; margin-top: 10px; font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #0d1a29; background: #f2f5f9; border-radius: 999px; padding: 4px 9px; }
+</style>
 </head>
-<body data-mode="desk">
-
-<div id="login" class="login">
-  <form id="login-form" class="login-card">
-    <div class="mark">DH</div>
-    <h1>Derycode Hotel</h1>
-    <p class="sub">Sign in to the front desk</p>
-    <label>Email<input id="email" type="email" autocomplete="username" required></label>
-    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
-    <button type="submit" class="primary">Sign in</button>
-    <p id="login-error" class="error"></p>
-  </form>
-</div>
-
-<div id="denied" class="login" hidden>
-  <div class="login-card">
-    <div class="mark">DH</div>
-    <h1>Wrong console</h1>
-    <p class="sub" id="denied-msg"></p>
-    <button id="denied-out" class="primary">Sign out</button>
+<body>
+<div class="launch">
+  <h1>Derycode Hotel</h1>
+  <p>Five screens, five links, one database. Give each device its own link.</p>
+  <div class="screens">
+    <a class="screen" href="rooms.html"><strong>Room management</strong><span>Rack, housekeeping states, check in and out, rooms and their rates.</span><em>Front desk device</em></a>
+    <a class="screen" href="restaurant.html"><strong>Restaurant POS</strong><span>Restaurant bills only, with the restaurant menu and its own open bills.</span><em>Restaurant till</em></a>
+    <a class="screen" href="bar.html"><strong>Bar POS</strong><span>Bar bills only, with the bar menu and its own open bills.</span><em>Bar till</em></a>
+    <a class="screen" href="manager.html"><strong>Manager</strong><span>Overview, reports, settings and rates. Cannot delete or void a transaction.</span><em>Manager device</em></a>
+    <a class="screen" href="ceo.html"><strong>CEO</strong><span>Everything, including staff rights and deleting or voiding transactions.</span><em>CEO device</em></a>
   </div>
 </div>
-
-<div id="app" class="app" hidden>
-  <header class="bar">
-    <div class="brand">
-      <span class="mark small">DH</span>
-      <div><h1 id="hotel-name">Front desk</h1><p class="sub" id="who"></p></div>
-    </div>
-    <nav class="tabs">
-      <button class="tab active" data-view="desk">Front desk</button>
-      <button class="tab" data-view="bookings">Bookings</button>
-      <button class="tab" data-view="guests">Guests</button>
-      <button class="tab" data-view="payments">Payments</button>
-      <button class="tab" data-view="pos">Restaurant &amp; bar</button>
-    </nav>
-    <div class="controls">
-      <span id="sync-pill" class="pill">connecting</span>
-      <button id="signout" class="ghost">Sign out</button>
-    </div>
-  </header>
-  <main>
-    <section id="view-desk" class="view">
-      <div class="kpis" id="kpis"></div>
-      <div class="section-head">
-        <h2>Rooms</h2>
-        <div class="row">
-          <button id="btn-new-booking" class="primary">New booking</button>
-          <button id="btn-new-room" class="ghost">Add room</button>
-        </div>
-      </div>
-      <div id="rack" class="rack"></div>
-    </section>
-
-    <section id="view-bookings" class="view" hidden>
-      <div class="section-head"><h2>Bookings</h2><button id="btn-new-booking-2" class="primary" hidden></button></div>
-      <div class="table-wrap" id="tbl-bookings"></div>
-    </section>
-
-    <section id="view-guests" class="view" hidden>
-      <div class="section-head"><h2>Guests</h2><button id="btn-new-guest" class="primary">Add guest</button></div>
-      <div class="table-wrap" id="tbl-guests"></div>
-    </section>
-
-    <section id="view-payments" class="view" hidden>
-      <div class="section-head"><h2>Payments</h2><button id="btn-new-payment" class="primary">Record payment</button></div>
-      <div class="table-wrap" id="tbl-payments"></div>
-    </section>
-
-    <section id="view-pos" class="view" hidden>
-      <div class="section-head"><h2>Restaurant and bar</h2><div class="row" id="pos-tools"></div></div>
-      <div id="pos-body"></div>
-    </section>
-  </main>
-</div>
-
-<div id="modal" class="modal">
-  <form class="modal-card" id="modal-form">
-    <h3 id="modal-title"></h3>
-    <div id="modal-body"></div>
-    <div class="row end" style="margin-top:16px">
-      <button type="button" class="ghost" id="modal-cancel">Cancel</button>
-      <button type="submit" class="primary">Save</button>
-    </div>
-  </form>
-</div>
-
-<script src="assets/js/config.js?v=20261211b"></script>
-<script src="assets/js/core.js?v=20261211b"></script>
-<script src="assets/js/views.js?v=20261211b"></script>
-<script src="assets/js/pos.js?v=20261211b"></script>
 </body>
 </html>

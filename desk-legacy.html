@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derycode Hotel · Front desk</title>
+<meta name="theme-color" content="#0d1a29">
+<link rel="stylesheet" href="assets/css/app.css?v=20261211b">
+</head>
+<body data-mode="desk">
+
+<div id="login" class="login">
+  <form id="login-form" class="login-card">
+    <div class="mark">DH</div>
+    <h1>Derycode Hotel</h1>
+    <p class="sub">Sign in to the front desk</p>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="primary">Sign in</button>
+    <p id="login-error" class="error"></p>
+  </form>
+</div>
+
+<div id="denied" class="login" hidden>
+  <div class="login-card">
+    <div class="mark">DH</div>
+    <h1>Wrong console</h1>
+    <p class="sub" id="denied-msg"></p>
+    <button id="denied-out" class="primary">Sign out</button>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="bar">
+    <div class="brand">
+      <span class="mark small">DH</span>
+      <div><h1 id="hotel-name">Front desk</h1><p class="sub" id="who"></p></div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="desk">Front desk</button>
+      <button class="tab" data-view="bookings">Bookings</button>
+      <button class="tab" data-view="guests">Guests</button>
+      <button class="tab" data-view="payments">Payments</button>
+      <button class="tab" data-view="pos">Restaurant &amp; bar</button>
+    </nav>
+    <div class="controls">
+      <span id="sync-pill" class="pill">connecting</span>
+      <button id="signout" class="ghost">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section id="view-desk" class="view">
+      <div class="kpis" id="kpis"></div>
+      <div class="section-head">
+        <h2>Rooms</h2>
+        <div class="row">
+          <button id="btn-new-booking" class="primary">New booking</button>
+          <button id="btn-new-room" class="ghost">Add room</button>
+        </div>
+      </div>
+      <div id="rack" class="rack"></div>
+    </section>
+
+    <section id="view-bookings" class="view" hidden>
+      <div class="section-head"><h2>Bookings</h2><button id="btn-new-booking-2" class="primary" hidden></button></div>
+      <div class="table-wrap" id="tbl-bookings"></div>
+    </section>
+
+    <section id="view-guests" class="view" hidden>
+      <div class="section-head"><h2>Guests</h2><button id="btn-new-guest" class="primary">Add guest</button></div>
+      <div class="table-wrap" id="tbl-guests"></div>
+    </section>
+
+    <section id="view-payments" class="view" hidden>
+      <div class="section-head"><h2>Payments</h2><button id="btn-new-payment" class="primary">Record payment</button></div>
+      <div class="table-wrap" id="tbl-payments"></div>
+    </section>
+
+    <section id="view-pos" class="view" hidden>
+      <div class="section-head"><h2>Restaurant and bar</h2><div class="row" id="pos-tools"></div></div>
+      <div id="pos-body"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal">
+  <form class="modal-card" id="modal-form">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="row end" style="margin-top:16px">
+      <button type="button" class="ghost" id="modal-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<script src="assets/js/config.js?v=20261211b"></script>
+<script src="assets/js/core.js?v=20261211b"></script>
+<script src="assets/js/views.js?v=20261211b"></script>
+<script src="assets/js/pos.js?v=20261211b"></script>
+</body>
+</html>

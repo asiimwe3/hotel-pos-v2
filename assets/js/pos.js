@@ -283,7 +283,7 @@
                 <button class="ghost" data-pos="room" ${lines.length ? "" : "disabled"}>Charge ${M(total)} to the room</button>` : ""}
                 <div class="row" style="gap:8px">
                   <button class="ghost" data-pos="back" style="flex:1">Back to bills</button>
-                  ${isManager() ? `<button class="ghost" data-pos="void" style="flex:1">Void bill</button>` : ""}
+                  ${(typeof canDeleteTx === "function" ? canDeleteTx() : false) ? `<button class="ghost" data-pos="void" style="flex:1">Void bill</button>` : ""}
                 </div>
               </div>` : `
               ${tabChips}`}

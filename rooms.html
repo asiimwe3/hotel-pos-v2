@@ -3,22 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Derycode Hotel · Rooms</title>
+<title>Derycode Hotel · Room management</title>
 <meta name="theme-color" content="#0d1a29">
 <link rel="stylesheet" href="assets/css/app.css?v=20261211b">
 </head>
-<body data-mode="desk">
+<body data-mode="rooms">
 
 <div id="login" class="login">
   <form id="login-form" class="login-card">
     <div class="mark">DH</div>
     <h1>Derycode Hotel</h1>
-    <p class="sub">Sign in to the room board</p>
+    <p class="sub">Sign in to room management</p>
     <label>Email<input id="email" type="email" autocomplete="username" required></label>
     <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
     <button type="submit" class="primary">Sign in</button>
     <p id="login-error" class="error"></p>
-    <p class="sub" style="margin-top:14px;font-size:12px"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="admin.html">CEO</a></p>
   </form>
 </div>
 
@@ -35,13 +34,16 @@
   <header class="bar">
     <div class="brand">
       <span class="mark small">DH</span>
-      <div><h1 id="hotel-name">Room management</h1><p class="sub" id="who"></p></div>
+      <div><h1 id="hotel-name">Front desk</h1><p class="sub" id="who"></p></div>
     </div>
     <nav class="tabs">
-      <button class="tab active" data-view="desk">Rooms</button>
+      <button class="tab active" data-view="desk">Front desk</button>
+      <button class="tab" data-view="bookings">Bookings</button>
+      <button class="tab" data-view="guests">Guests</button>
+      
+      
     </nav>
     <div class="controls">
-      <span class="cross"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="admin.html">CEO</a></span>
       <span id="sync-pill" class="pill">connecting</span>
       <button id="signout" class="ghost">Sign out</button>
     </div>
@@ -50,7 +52,7 @@
     <section id="view-desk" class="view">
       <div class="kpis" id="kpis"></div>
       <div class="section-head">
-        <h2>Room board</h2>
+        <h2>Rooms</h2>
         <div class="row">
           <button id="btn-new-booking" class="primary">New booking</button>
           <button id="btn-new-room" class="ghost">Add room</button>
@@ -58,6 +60,20 @@
       </div>
       <div id="rack" class="rack"></div>
     </section>
+
+    <section id="view-bookings" class="view" hidden>
+      <div class="section-head"><h2>Bookings</h2><button id="btn-new-booking-2" class="primary" hidden></button></div>
+      <div class="table-wrap" id="tbl-bookings"></div>
+    </section>
+
+    <section id="view-guests" class="view" hidden>
+      <div class="section-head"><h2>Guests</h2><button id="btn-new-guest" class="primary">Add guest</button></div>
+      <div class="table-wrap" id="tbl-guests"></div>
+    </section>
+
+    
+
+    
   </main>
 </div>
 
