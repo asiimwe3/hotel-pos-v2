@@ -55,7 +55,7 @@ window.FB = (function () {
         import(`${FB_SDK}/firebase-auth.js`),
         import(`${FB_SDK}/firebase-firestore.js`),
       ]);
-      mods = { appMod, authMod, fsMod };
+      mods = { appMod, authMod, fsMod, fs: fsMod, auth: authMod };
       // A named app per console keeps one signed-in user per screen, so the
       // desk, the tills and the manager can stay open side by side.
       app = appMod.initializeApp(cfg, name || "hotel");
