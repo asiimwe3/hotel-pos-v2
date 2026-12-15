@@ -79,6 +79,23 @@ service cloud.firestore {
       allow write: if manager();
     }
 
+    // The night audit is the day's close: the figures are saved as they stood,
+    // and nobody can edit or delete that record afterwards.
+    match /nightAudits/{id} {
+      allow read: if active();
+      allow create: if manager();
+      allow update, delete: if false;
+    }
+
+    // The audit trail. Money and rights changes leave a row. Staff may add one,
+    // the people who run the hotel may read them, nobody may change or remove
+    // one, not even the CEO.
+    match /auditLog/{id} {
+      allow read: if manager();
+      allow create: if active();
+      allow update, delete: if false;
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

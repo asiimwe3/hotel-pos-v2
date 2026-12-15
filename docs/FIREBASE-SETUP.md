@@ -87,13 +87,26 @@ Two limits worth knowing:
 
 or paste firestore.rules into the console's Rules tab and press Publish.
 
+## 3b. Publish the rules again after this change
+
+The books add two collections, `nightAudits` and `auditLog`. Publish
+`firestore.rules` again (step 3) or the night audit and the audit trail will be
+refused, and the day close will fail.
+
 ## 4. Settings
 
 Firestore, collection `settings`, one document per setting, document id = the
 setting name, field `value`:
 
-    hotel_name -> value: "Derycode Hotel"
-    currency   -> value: "UGX"
+    hotel_name      -> value: "Derycode Hotel"
+    currency        -> value: "UGX"
+    hotel_address   -> value: "Fort Portal, Uganda"   (printed on receipts)
+    hotel_phone     -> value: "+256 ..."              (printed on receipts)
+    tin             -> value: "..."                   (tax number, on receipts)
+    tax_label       -> value: "VAT"
+    tax_rate        -> value: 18                      (a percentage, 0 turns tax off)
+    tax_inclusive   -> value: "true" or "false"       (do rates already include tax?)
+    receipt_footer  -> value: "Thank you for staying with us."
 
 ## What the rules enforce
 

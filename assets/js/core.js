@@ -98,8 +98,32 @@ async function loadData() {
   if (window.POS) { try { await POS.load(); } catch (e) { console.error(e); } }
 }
 
+// Tax lives in settings, so one hotel's rate can never leak into another's books.
+const taxRate = () => Number(state.settings.tax_rate || 0) / 100;
+const taxInclusive = () => String(state.settings.tax_inclusive).toLowerCase() === "true";
+const taxLabel = () => state.settings.tax_label || "VAT";
+// A quoted charge either has the tax inside it or has the tax added. One
+// function does it, so the rack, the folio, the receipts and the exports agree.
+function splitTax(amount) {
+  const base = Number(amount || 0), r = taxRate();
+  if (!r) return { net: base, tax: 0, gross: base };
+  if (taxInclusive()) { const net = base / (1 + r); return { net, tax: base - net, gross: base }; }
+  const tax = base * r;
+  return { net: base, tax, gross: base + tax };
+}
+// The other direction: the tax sitting inside money that was handed over.
+function splitGross(gross) {
+  const g = Number(gross || 0), r = taxRate();
+  if (!r) return { net: g, tax: 0, gross: g };
+  const net = g / (1 + r);
+  return { net, tax: g - net, gross: g };
+}
 const paidFor = (id) => sum(state.payments.filter((p) => p.booking_id === id && p.status === "Completed"), (p) => p.amount);
-const balanceOf = (b) => Number(b.rate || 0) - paidFor(b.id);
+// A till bill charged to a room is a charge, not a payment. Keeping the two
+// apart is what stops the books showing cash nobody handed over.
+const chargedFor = (id) => sum(state.payments.filter((p) => p.booking_id === id && p.status === "Charged"), (p) => p.amount);
+const totalFor = (b) => splitTax(b.rate).gross + chargedFor(b.id);
+const balanceOf = (b) => totalFor(b) - paidFor(b.id);
 const inHouse = () => state.bookings.filter((b) => b.status === "Checked In");
 const canManage = () => state.role === "ceo" || state.role === "manager";
 const isCeo = () => state.role === "ceo";

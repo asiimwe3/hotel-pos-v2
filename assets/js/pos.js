@@ -103,7 +103,8 @@
     if (!lines.length) throw new Error("Nothing on this bill yet.");
     const total = lines.reduce((a, l) => a + lineTotal(l), 0);
     const method = (document.getElementById("pos-method") || {}).value || "Cash";
-    await api("payments", {
+    let printed = null;
+    [printed] = await api("payments", {
       method: "POST",
       body: {
         receipt_number: (typeof ref === "function" ? ref(tab.outlet === "bar" ? "BAR" : "REST") : String(Date.now())),
@@ -119,7 +120,9 @@
     await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Closed", closed_at: new Date().toISOString() } });
     s.sel.tab = null;
     await load();
+    if (typeof loadData === "function") { try { await loadData(); } catch (e) { /* the till still works */ } }
     renderConsole();
+    if (printed && printed.id && window.BOOKS) BOOKS.printPayment(printed.id);
   }
 
   async function chargeToRoom() {
@@ -142,7 +145,9 @@
         amount: total,
         method: "Room charge",
         kind: tab.outlet === "bar" ? "Bar" : "Restaurant",
-        status: "Completed",
+        // Charged, not Completed: the bill sits on the guest's folio as money
+        // owed until the desk takes payment for it.
+        status: "Charged",
         processed_by: (session && session.user ? session.user.email : null),
         tab_id: tab.id,
       },
@@ -160,6 +165,7 @@
     if (!tab) return;
     if (!confirm(`Void ${tab.tab_ref}? No money is recorded and the bill disappears from the open list.`)) return;
     await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Void", closed_at: new Date().toISOString() } });
+    if (window.BOOKS) BOOKS.logEvent("Bill voided", `${tab.tab_ref} · ${M(tabTotal(tab.id))}`);
     s.sel.tab = null;
     await load();
     renderConsole();

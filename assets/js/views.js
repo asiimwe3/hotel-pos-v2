@@ -27,6 +27,7 @@ function renderConsole() {
     if (view === "staff") renderStaff();
   }
   if (view === "pos" && window.POS && $("pos-body")) POS.render();
+  if (window.BOOKS) BOOKS.wireExports();
 }
 
 // ── front desk ──────────────────────────────────────────────────────────────
@@ -80,7 +81,8 @@ function renderBookings() {
     <td>${esc(b.arrival_date)}</td><td>${esc(b.departure_date)}</td>
     <td><span class="tag">${esc(b.status)}</span></td>
     <td class="num">${money(b.rate)}</td><td class="num">${money(Math.max(0, balanceOf(b)))}</td>
-    <td>${["Confirmed", "Checked In"].includes(b.status) && ["desk","rooms"].includes(MODE) ? `<button class="mini ghost" data-act="${b.status === "Confirmed" ? "checkin-b" : "checkout-b"}" data-id="${b.id}">${b.status === "Confirmed" ? "Check in" : "Check out"}</button>` : ""}</td>
+    <td>${["Confirmed", "Checked In"].includes(b.status) && ["desk","rooms"].includes(MODE) ? `<button class="mini ghost" data-act="${b.status === "Confirmed" ? "checkin-b" : "checkout-b"}" data-id="${b.id}">${b.status === "Confirmed" ? "Check in" : "Check out"}</button>` : ""}
+      <button class="mini ghost" data-act="folio" data-id="${b.id}">Folio</button></td>
   </tr>`);
   $("tbl-bookings").outerHTML = table([
     { label: "Booking" }, { label: "Guest" }, { label: "Room" }, { label: "Arrival" }, { label: "Departure" },
@@ -99,8 +101,10 @@ function renderPayments() {
     <td><strong>${esc(p.receipt_number)}</strong></td>
     <td>${esc(p.guests ? p.guests.full_name : p.bookings ? p.bookings.booking_ref : "")}</td>
     <td>${esc(p.method)}</td><td><span class="tag">${esc(p.kind)}</span></td>
-    <td class="num">${money(p.amount)}</td><td class="muted">${esc(dayKey(p.created_at))}</td></tr>`);
-  $("tbl-payments").outerHTML = table([{ label: "Receipt" }, { label: "Guest" }, { label: "Method" }, { label: "Type" }, { label: "Amount", num: true }, { label: "Date" }], rows, "No payments recorded yet.")
+    <td><span class="tag">${esc(p.status || "Completed")}</span></td>
+    <td class="num">${money(p.amount)}</td><td class="muted">${esc(dayKey(p.created_at))}</td>
+    <td><button class="mini ghost" data-act="print-payment" data-id="${p.id}">Print</button></td></tr>`);
+  $("tbl-payments").outerHTML = table([{ label: "Receipt" }, { label: "Guest" }, { label: "Method" }, { label: "Type" }, { label: "Status" }, { label: "Amount", num: true }, { label: "Date" }, { label: "" }], rows, "No payments recorded yet.")
     .replace('<div class="table-wrap">', '<div class="table-wrap" id="tbl-payments">');
 }
 
@@ -152,17 +156,33 @@ function renderDashboard() {
     });
   }
 
+  if (window.BOOKS && $("audit-panel")) BOOKS.renderAuditPanel();
+
   if ($("settings-row")) {
     $("settings-row").innerHTML = isCeo() ? `<label>Hotel name<input id="set-name" value="${esc(state.settings.hotel_name || "")}" style="width:220px"></label>
       <label>Currency<input id="set-currency" value="${esc(state.settings.currency || "UGX")}" style="width:90px"></label>
+      <label>Tax name<input id="set-tax-label" value="${esc(state.settings.tax_label || "VAT")}" style="width:90px"></label>
+      <label>Tax rate %<input id="set-tax-rate" type="number" step="0.5" value="${esc(state.settings.tax_rate || 0)}" style="width:90px"></label>
+      <label>Rates include tax<input id="set-tax-inclusive" type="checkbox" ${taxInclusive() ? "checked" : ""} style="width:auto;min-height:auto"></label>
+      <label>Receipt footer<input id="set-receipt-footer" value="${esc(state.settings.receipt_footer || "")}" style="width:240px"></label>
       <button class="primary" id="save-settings">Save</button>` : "";
     const b = $("save-settings");
     if (b) b.onclick = async () => {
       try {
-        for (const [k, v] of [["hotel_name", $("set-name").value], ["currency", $("set-currency").value]]) {
+        const rows = [
+          ["hotel_name", $("set-name").value],
+          ["currency", $("set-currency").value],
+          ["tax_label", $("set-tax-label").value],
+          ["tax_rate", Number($("set-tax-rate").value) || 0],
+          ["tax_inclusive", $("set-tax-inclusive").checked ? "true" : "false"],
+          ["receipt_footer", $("set-receipt-footer").value],
+        ];
+        for (const [k, v] of rows) {
           await api("settings?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: { key: k, value: v } });
         }
-        await loadData(); renderDashboard(); alert("Saved.");
+        await loadData();
+        if (window.BOOKS) BOOKS.logEvent("Settings saved", rows.map((r) => r[0]).join(", "));
+        renderDashboard(); alert("Saved.");
       } catch (err) { alert(err.message); }
     };
   }
@@ -215,12 +235,15 @@ async function act(name, id, el) {
       await api(`rooms?id=eq.${id}`, { method: "PATCH", body: { cleaning_status: clean } });
     }
     if (name === "toggle-staff") {
-      await api(`staff?id=eq.${id}`, { method: "PATCH", body: { active: el.dataset.active !== "true" } });
+      const next = el.dataset.active !== "true";
+      await api(`staff?id=eq.${id}`, { method: "PATCH", body: { active: next } });
+      if (window.BOOKS) BOOKS.logEvent(next ? "Staff activated" : "Staff suspended", id);
     }
     if (name === "set-role") {
       // Giving someone a role is the approval step: they can work straight away.
       const role = el.value;
       await api(`staff?id=eq.${id}`, { method: "PATCH", body: { role, active: role !== "none" } });
+      if (window.BOOKS) BOOKS.logEvent("Role changed", `${id} -> ${role}`);
     }
     if (name === "new-room") return roomModal();
     if (name === "del-room") {
@@ -230,6 +253,8 @@ async function act(name, id, el) {
     }
     if (name === "pay") return paymentModal(id);
     if (name === "book") return bookingModal(id);
+    if (name === "print-payment") return window.BOOKS ? BOOKS.printPayment(id) : null;
+    if (name === "folio") return window.BOOKS ? BOOKS.showFolio(id) : null;
     await loadData(); renderConsole();
   } catch (err) { alert(err.message); }
 }
@@ -246,8 +271,9 @@ function paymentModal(roomId) {
     const f = fieldValues();
     const b = state.bookings.find((x) => x.id === f.booking_id);
     if (Number(f.amount) <= 0) throw new Error("Enter an amount.");
-    await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: b.guest_id, amount: Number(f.amount), method: f.method, kind: f.kind, status: "Completed", processed_by: session.user.email } });
+    const [p] = await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: b.guest_id, amount: Number(f.amount), method: f.method, kind: f.kind, status: "Completed", processed_by: session.user.email } });
     closeModal(); await loadData(); renderConsole();
+    if (window.BOOKS && p && p.id) BOOKS.printPayment(p.id);
   });
 }
 
@@ -258,11 +284,20 @@ function bookingModal(roomId) {
     { name: "room_id", label: "Room", type: "select", required: true, options: free.map((r) => ({ value: r.id, label: `${r.room_number}${r.room_types ? " · " + r.room_types.name : ""}` })) },
     { name: "arrival_date", label: "Arrival", type: "date", required: true, value: today() },
     { name: "departure_date", label: "Departure", type: "date", required: true, value: new Date(Date.now() + 864e5).toISOString().slice(0, 10) },
-    { name: "rate", label: "Rate", type: "number", step: "1000", value: 0 },
+    { name: "rate", label: `Rate${taxRate() ? ` (${taxLabel()} ${taxInclusive() ? "included" : "added"})` : ""}`, type: "number", step: "1000", value: 0 },
+    { name: "deposit", label: "Deposit taken now", type: "number", step: "1000", value: 0 },
+    { name: "method", label: "Deposit method", type: "select", options: ["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => ({ value: m, label: m })) },
   ], async () => {
     const f = fieldValues();
     if (!state.guests.length) throw new Error("Add a guest first.");
-    await api("bookings", { method: "POST", body: { booking_ref: ref("BK"), guest_id: f.guest_id, room_id: f.room_id, arrival_date: f.arrival_date, departure_date: f.departure_date, status: "Confirmed", rate: Number(f.rate || 0), deposit: 0 } });
+    const deposit = Number(f.deposit || 0);
+    if (deposit < 0) throw new Error("A deposit cannot be negative.");
+    const [b] = await api("bookings", { method: "POST", body: { booking_ref: ref("BK"), guest_id: f.guest_id, room_id: f.room_id, arrival_date: f.arrival_date, departure_date: f.departure_date, status: "Confirmed", rate: Number(f.rate || 0), deposit } });
+    // A deposit is money in the till, so it goes into the same ledger as every
+    // other payment instead of hiding on the booking.
+    if (deposit > 0) {
+      await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: f.guest_id, amount: deposit, method: f.method, kind: "Deposit", status: "Completed", processed_by: session.user.email } });
+    }
     closeModal(); await loadData(); renderConsole();
   });
 }

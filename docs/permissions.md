@@ -1,44 +1,40 @@
-# Permissions: the ten roles
+# Who may do what
 
-Generated from `sql/v3/050_permissions.sql`. The same table is what `hotel.can()` reads, so this page and the database cannot drift apart. `R` read, `C` create, `U` update, `D` delete, `·` not allowed.
+This file describes the system as it is built today. Three roles exist, and
+`firestore.rules` enforces every line of it: the page hides what you cannot use,
+and the database refuses it even if you edit the page.
 
-A person can hold more than one role; the database takes the highest one they hold. Money tables (folios, folio lines, payments, refunds) are append-only for every role including the CEO: a mistake is corrected with a reversing row, never an edit.
+| | receptionist | manager | ceo |
+|---|---|---|---|
+| Rooms, housekeeping state | create, edit | create, edit | create, edit, delete |
+| Guests | create, edit | create, edit | create, edit, delete |
+| Bookings, folios | create, edit | create, edit | create, edit, delete |
+| Payments: take money | create | create, edit | create, edit, delete |
+| Till bills (restaurant, bar) | create, edit | create, edit | create, edit, delete |
+| Prices, menus, room types | read | read, edit | read, edit |
+| Hotel settings, tax | read | read, edit | read, edit |
+| Staff roles, suspend | read | read | read, edit |
+| Night audit: close a day | read | read, close | read, close |
+| Audit trail | none | read | read |
+| Exports (CSV) | yes | yes | yes |
 
-| Resource | Rece | Hous | Wait | Bart | Kitc | Stor | Acco | Mana | Ceo |
-|---|---|---|---|---|---|---|---|---|---|
-| properties | R··· | R··· | R··· | R··· | R··· | R··· | R··· | R··· | RCUD |
-| rooms | RCU· | RCU· | R··· | R··· | R··· | R··· | R··· | RCUD | RCUD |
-| room_types | R··· | R··· | · | · | · | · | R··· | RC·· | RCUD |
-| rate_plans | R··· | · | · | · | · | · | R··· | RCUD | RCUD |
-| guests | RCU· | · | R··· | R··· | · | · | R··· | RCU· | RCU· |
-| bookings | RCU· | R··· | R··· | R··· | · | · | R··· | RCUD | RCUD |
-| folios | RC·· | · | RC·· | RC·· | · | · | R··· | RC·· | RC·· |
-| folio_lines | RC·· | · | RC·· | RC·· | · | · | R··· | RC·· | RC·· |
-| payments | RC·· | · | RC·· | RC·· | · | · | R··· | RC·· | RC·· |
-| refunds | R··· | · | · | · | · | · | R··· | RC·· | RC·· |
-| housekeeping | RCU· | RCUD | · | · | · | · | R··· | RCUD | RCUD |
-| maintenance | RC·· | RC·· | · | · | · | · | R··· | RCUD | RCUD |
-| staff | R··· | R··· | R··· | R··· | R··· | R··· | R··· | R··· | RCUD |
-| settings | R··· | R··· | R··· | R··· | R··· | R··· | R··· | RCU· | RCUD |
-| approvals | RC·· | · | · | · | · | · | R··· | RCU· | RCU· |
-| permissions | R··· | R··· | R··· | R··· | R··· | R··· | R··· | R··· | RCUD |
+## The rules that matter most
 
-## What each role can do, in words
+- **A role is data, not a guess.** It lives on `staff/{uid}`. Signing up, with a
+  password or with Google, can only create that record with `role: "none"` and
+  `active: false`, so nobody can promote themselves. Only the CEO writes a role.
+- **Money cannot be destroyed quietly.** A manager may correct a payment, but only
+  the CEO may delete one. A till bill charged to a room is stored as `Charged`,
+  not `Completed`, so it can never look like cash already received.
+- **The day close is final.** A `nightAudits` record cannot be edited or deleted
+  by anyone once written, which is what makes it worth something in an argument.
+- **The audit trail is write-once.** `auditLog` rows record voids, role changes,
+  settings changes and day closes. Staff can add one; only the manager and CEO can
+  read them; nobody, not even the CEO, can change or remove one.
 
-**Receptionist** — Takes bookings, checks guests in and out, edits guest records, takes room payments. Cannot void, refund, change rates or see profit.
+## What is deliberately not here yet
 
-**Housekeeping** — Marks rooms clean, dirty or out of service, raises maintenance tickets. Sees rooms and who is in them, never money.
-
-**Waiter** — Opens tables, posts food and drink to a bill or a room, settles bills. Cannot change a price or a discount.
-
-**Bartender** — Bar tabs, drinks to a room, shift stock count. Cannot edit past sales.
-
-**Kitchen** — Sees orders and bumps them. No prices, no payments, no guest records.
-
-**Storekeeper** — Stock and stores only. No room revenue.
-
-**Accountant** — Reads every money table and the audit log. Cannot take a payment or edit a booking.
-
-**Manager** — Approves voids, refunds and discounts, sets rates and rotas, runs reports. Cannot change a role or touch the audit log.
-
-**Ceo** — Everything, including staff roles and settings. Cannot delete a guest record (merge instead), edit a money row or erase the audit log.
+- No offline mode: the consoles need a connection.
+- No multi-hotel tenancy: one Firebase project per hotel.
+- No licence enforcement: nothing stops a hotel using a copy without paying.
+- No refunds as their own document; a refund is recorded as a negative payment.

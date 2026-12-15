@@ -652,3 +652,14 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
   body { background: #fff; }
   .kpi, .tile, .table-wrap, .pos-panel { box-shadow: none; }
 }
+
+/* ------------------------------------------------------------------ print -- */
+/* Everything leaves the page for the printer except the receipt or folio that
+   books.js puts in #print-area. */
+#print-area { display: none; }
+@media print {
+  body > *:not(#print-area) { display: none !important; }
+  #print-area { display: block !important; padding: 0; }
+  body { background: #fff; }
+  @page { margin: 12mm; }
+}
