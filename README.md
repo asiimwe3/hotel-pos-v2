@@ -38,6 +38,21 @@ firestore.rules                      the security boundary, per collection and r
 
 Every page links to the other four from its header.
 
+## Signing in
+
+Every console signs in three ways: email and password, *Continue with Google*,
+or *New staff? Create an account* for a self sign-up. "Forgot your password?"
+sits under the password box and sends Firebase's reset email to the address
+typed there.
+
+A Google account that has never signed in before gets the same pending staff
+record a self sign-up gets (no role, not active), so it reaches nothing until
+the CEO gives it a role. Password reset applies to email-and-password accounts
+only; a Google account has no password to reset.
+
+Google sign-in needs the provider enabled in Firebase Authentication and the
+site domain on the authorised list. See docs/FIREBASE-SETUP.md.
+
 ## Roles
 
 Three roles exist today: `ceo`, `manager`, `receptionist`. A role lives on the

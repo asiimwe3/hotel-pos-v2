@@ -37,6 +37,21 @@ async function signUp(fullName, email, password) {
   session = { user: FB.sessionUser() };
 }
 
+async function signInWithGoogle() {
+  await FB.init(FB_APP);
+  const user = await FB.googleSignIn();
+  // null means the browser sent the whole page to Google instead of a popup,
+  // so there is nothing to boot yet: we land back here signed in.
+  if (!user) return null;
+  session = { user: FB.sessionUser() };
+  return user;
+}
+
+async function sendResetLink(email) {
+  await FB.init(FB_APP);
+  return FB.resetPassword(email);
+}
+
 function signOut() {
   session = null;
   localStorage.removeItem(SESSION_KEY);
@@ -141,6 +156,7 @@ function applyRole() {
 
 async function boot() {
   await FB.init(FB_APP);
+  try { await FB.finishRedirect(); } catch (err) { if ($("login-error")) $("login-error").textContent = err.message; }
   const user = await FB.ready();
   if (!user) { $("login").hidden = false; return; }
   session = { user: FB.sessionUser() };
@@ -165,6 +181,41 @@ document.addEventListener("DOMContentLoaded", () => {
     catch (err) { $("login-error").textContent = err.message; }
   });
   ["signout", "denied-out"].forEach((id) => { const el = $(id); if (el) el.addEventListener("click", signOut); });
+
+  // Google sign-in. boot() decides which console the account may open, and the
+  // denied screen explains a missing role.
+  const googleBtn = $("google-signin");
+  if (googleBtn) googleBtn.addEventListener("click", async () => {
+    $("login-error").textContent = "";
+    if ($("login-note")) $("login-note").textContent = "";
+    googleBtn.disabled = true;
+    try {
+      const user = await signInWithGoogle();
+      if (user) await boot();
+    } catch (err) {
+      $("login-error").textContent = err.message;
+    } finally {
+      googleBtn.disabled = false;
+    }
+  });
+
+  // Password reset. The email box is the address to send to, so nobody has to
+  // type it twice.
+  const forgot = $("forgot-password");
+  if (forgot) forgot.addEventListener("click", async () => {
+    $("login-error").textContent = "";
+    if ($("login-note")) $("login-note").textContent = "";
+    forgot.disabled = true;
+    try {
+      const email = $("email").value.trim();
+      const sent = await sendResetLink(email);
+      if ($("login-note")) $("login-note").textContent = `Reset link sent to ${sent}. Check that inbox, and the spam folder.`;
+    } catch (err) {
+      $("login-error").textContent = err.message;
+    } finally {
+      forgot.disabled = false;
+    }
+  });
 
   // Staff create their own sign-in here; the role comes later, from the staff list.
   const showSignup = $("show-signup"), showLogin = $("show-login");

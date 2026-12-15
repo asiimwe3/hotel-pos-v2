@@ -95,8 +95,14 @@ window.FB = (function () {
     if (String(code).includes("auth/weak-password")) return new Error("Use a password of at least 6 characters.");
     if (String(code).includes("auth/email-already-in-use")) return new Error("That email already has an account. Sign in instead.");
     if (String(code).includes("auth/invalid-email")) return new Error("That email address does not look right.");
-    if (String(code).includes("auth/operation-not-allowed")) return new Error("Email sign-up is turned off in the Firebase console.");
+    if (String(code).includes("auth/operation-not-allowed")) return new Error("That sign-in method is turned off in the Firebase console.");
     if (String(code).includes("auth/too-many-requests")) return new Error("Too many attempts. Wait a minute and try again.");
+    if (String(code).includes("auth/popup-closed-by-user") || String(code).includes("auth/cancelled-popup-request")) return new Error("Google sign-in was closed before it finished.");
+    if (String(code).includes("auth/popup-blocked")) return new Error("The browser blocked the Google window. Allow pop-ups for this site and try again.");
+    if (String(code).includes("auth/operation-not-supported-in-this-environment")) return new Error("Google sign-in needs a normal browser tab, not this embedded view.");
+    if (String(code).includes("auth/unauthorized-domain")) return new Error("This web address is not on the Firebase authorised list. Add it in Firebase Authentication, Settings, Authorised domains.");
+    if (String(code).includes("auth/account-exists-with-different-credential")) return new Error("That email already has an email-and-password account. Sign in with your password, or use Forgot your password.");
+    if (String(code).includes("auth/missing-email")) return new Error("Type your email address first, then tap Forgot your password.");
     if (String(code).includes("auth/network-request-failed")) return new Error("Cannot reach Firebase. Check the connection.");
     return err instanceof Error ? err : new Error(String(code || "Firebase request failed."));
   }
@@ -119,22 +125,88 @@ window.FB = (function () {
       const cred = await mods.authMod.createUserWithEmailAndPassword(auth, email, password);
       const name = (fullName || "").trim();
       if (name) { try { await mods.authMod.updateProfile(cred.user, { displayName: name }); } catch (e) { /* cosmetic */ } }
-      try {
-        await mods.fs.setDoc(mods.fs.doc(db, "staff", cred.user.uid), {
-          user_id: cred.user.uid,
-          email: cred.user.email,
-          full_name: name || cred.user.email,
-          role: "none",
-          active: false,
-          created_at: new Date().toISOString(),
-        });
-      } catch (err) {
-        // Publishing the rules is what lets this write through. The account
-        // still exists, so a denied write is not a failed sign-up.
-        if (!String(err && (err.code || err.message)).includes("permission-denied")) throw err;
-      }
+      await pendingStaffDoc(cred.user, name);
       await loadRole();
       return cred.user;
+    } catch (err) {
+      throw friendly(err);
+    }
+  }
+
+  // A brand new account starts with no role and active false, so it can sign in
+  // but reach nothing until the CEO gives it a role. The rules allow exactly
+  // this shape, and only for the person signing up.
+  async function pendingStaffDoc(user, fullName) {
+    const name = (fullName || "").trim() || (user.displayName || "").trim() || user.email || "";
+    try {
+      await mods.fs.setDoc(mods.fs.doc(db, "staff", user.uid), {
+        user_id: user.uid,
+        email: user.email,
+        full_name: name,
+        role: "none",
+        active: false,
+        created_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      // Publishing the rules is what lets this write through. The account
+      // still exists, so a denied write is not a failed sign-in.
+      if (!String(err && (err.code || err.message)).includes("permission-denied")) throw err;
+    }
+  }
+
+  // Everything that has to happen once Google hands us a user, whether that came
+  // from a popup or from coming back after a full-page redirect.
+  async function afterGoogle(user) {
+    const snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
+    if (!snap.exists()) await pendingStaffDoc(user);
+    await loadRole();
+    return user;
+  }
+
+  // Google sign-in. Works for staff who already have a record, and drops a new
+  // Google account into the same waiting list as a self sign-up.
+  async function googleSignIn() {
+    try {
+      const provider = new mods.authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const cred = await mods.authMod.signInWithPopup(auth, provider);
+      return await afterGoogle(cred.user);
+    } catch (err) {
+      const code = String((err && (err.code || err.message)) || "");
+      // Phone browsers and in-app webviews often have no popup at all, so hand
+      // the whole page to Google and finish in finishRedirect() when we return.
+      if (code.includes("popup-blocked") || code.includes("operation-not-supported-in-this-environment")) {
+        const provider = new mods.authMod.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await mods.authMod.signInWithRedirect(auth, provider);
+        return null;
+      }
+      throw friendly(err);
+    }
+  }
+
+  // Called on every boot. Returns the user only when this page load is the
+  // return leg of a Google redirect, and null the rest of the time.
+  async function finishRedirect() {
+    let cred;
+    try {
+      cred = await mods.authMod.getRedirectResult(auth);
+    } catch (err) {
+      throw friendly(err);
+    }
+    if (!cred || !cred.user) return null;
+    return await afterGoogle(cred.user);
+  }
+
+  // Firebase mails the reset link. It works for every account that has an email
+  // and a password; a Google-only account has no password to reset, so Firebase
+  // sends nothing and we say so plainly instead of pretending it worked.
+  async function resetPassword(email) {
+    const address = String(email || "").trim();
+    if (!address) throw new Error("Type your email address first, then tap Forgot your password.");
+    try {
+      await mods.authMod.sendPasswordResetEmail(auth, address);
+      return address;
     } catch (err) {
       throw friendly(err);
     }
@@ -290,7 +362,7 @@ window.FB = (function () {
   }
 
   return {
-    init, ready, onChange, signIn, signUp, signOut, loadRole, sessionUser, api,
+    init, ready, onChange, signIn, signUp, googleSignIn, finishRedirect, resetPassword, signOut, loadRole, sessionUser, api,
     state,
     get auth() { return auth; },
     get db() { return db; },

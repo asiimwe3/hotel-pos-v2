@@ -4,7 +4,7 @@ Project: hotel-system-8d90a (already created; web config in assets/js/fb-config.
 
 The screens already talk to Firebase: every page loads `fb.js`, and `core.js`
 sends all of its reads and writes through it, so no screen code changed. What is
-left is data and permissions on the project itself, which is the four steps
+left is data and permissions on the project itself, which is the steps
 below. Until step 3 is done the database answers `permission-denied`, because
 Firestore starts locked.
 
@@ -12,7 +12,16 @@ Firestore starts locked.
 
 1. Build, Firestore Database, Create database, production mode, location eur3.
 2. Build, Authentication, Get started, Sign-in method, Email/Password, Enable.
-3. Build, Authentication, Users, Add user, once, for the CEO:
+3. In the same Sign-in method list, enable *Google*: pick a support email and save.
+   Google sign-in cannot work until this is on, because the provider is a project
+   setting, not something the code can turn on.
+4. Still in Authentication, open Settings, *Authorised domains*, and make sure
+   `asiimwe3.github.io` is listed (it usually is by default), plus `localhost`
+   while you test. A domain that is not listed answers `auth/unauthorized-domain`
+   and the screen says so.
+5. Build, Authentication, Templates, *Password reset*: check the sender name and
+   reply-to. That is the email the "Forgot your password?" link sends.
+6. Build, Authentication, Users, Add user, once, for the CEO:
    - ceo@derycode.online
 
    That first account has to exist before anyone can approve anybody, so it is
@@ -50,6 +59,27 @@ is deliberate: the role is data, not a guess from the email.
 
 The CEO keeps a Suspend/Activate button per person. Nobody can promote
 themselves: only the CEO can write a role.
+
+## 2c. Google sign-in and password reset
+
+Every console's sign-in card now has two more ways in:
+
+- *Continue with Google*: opens Google's account picker. If that Google account
+  has no `staff` document yet, one is created with `role: "none"` and
+  `active: false`, exactly like a self sign-up, so a Google account also waits
+  for the CEO to give it a role. Google never grants access on its own.
+- *Forgot your password?*: sends Firebase's reset email to whatever is typed in
+  the email box, so the person types the address once. The link in that email
+  opens Firebase's own reset page; after setting a password they sign in here as
+  usual.
+
+Two limits worth knowing:
+
+1. A password reset only exists for accounts with an email and a password. A
+   person who joined with Google has no password to reset, and Firebase sends
+   nothing for that address; they should keep using Google.
+2. Google sign-in needs the provider enabled and the site's domain authorised,
+   which is steps 3 and 4 above.
 
 ## 3. Publish the rules
 

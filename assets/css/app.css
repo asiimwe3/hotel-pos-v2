@@ -76,6 +76,8 @@ strong, b { font-weight: 750; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
 .error { color: var(--bad); font-size: 13px; font-weight: 600; min-height: 18px; margin: 10px 0 0; }
+.note { color: var(--ok); font-size: 13px; font-weight: 600; margin: 10px 0 0; }
+.note:empty { display: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ brand --- */
@@ -113,6 +115,19 @@ strong, b { font-weight: 750; }
 }
 .login-card .primary { width: 100%; margin-top: 22px; min-height: 46px; }
 .login-card .switch { margin: 14px 0 0; text-align: center; }
+/* Google sign-in sits under the password form, with the reset link below it. */
+.or { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.or span { line-height: 1; }
+.login-card .google {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; margin-top: 14px; min-height: 46px;
+  background: var(--white); color: var(--ink); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm); font-weight: 650;
+}
+.login-card .google:hover { background: var(--surface); border-color: #b8c2ce; }
+.login-card .google[disabled] { opacity: .65; cursor: progress; }
+.login-card .google svg { flex: none; }
 .link {
   background: none; border: 0; padding: 6px 4px;
   color: var(--navy-2); font-size: 13px; font-weight: 700;
