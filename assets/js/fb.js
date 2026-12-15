@@ -90,6 +90,11 @@ window.FB = (function () {
     const code = (err && (err.code || err.message)) || "";
     if (String(code).includes("permission-denied")) return new Error("Your role does not allow that.");
     if (String(code).includes("unauthenticated")) return new Error("Session expired. Sign in again.");
+    // Firestore says "client is offline" when it cannot reach the backend at all:
+    // no data, a dropped connection, or a phone that suspended the tab.
+    if (String(code).includes("client is offline") || String(code).includes("unavailable") || String(code).includes("network-request-failed")) {
+      return new Error("Cannot reach the database. Check the internet connection, then try again.");
+    }
     if (String(code).includes("failed-precondition")) return new Error("This list needs a Firestore index. Check the browser console.");
     if (String(code).includes("auth/invalid-credential") || String(code).includes("auth/wrong-password") || String(code).includes("auth/user-not-found")) return new Error("Email or password is wrong.");
     if (String(code).includes("auth/weak-password")) return new Error("Use a password of at least 6 characters.");
@@ -225,12 +230,19 @@ window.FB = (function () {
     state.uid = user ? user.uid : null;
     state.email = user ? user.email : null;
     if (!user) { state.role = "none"; state.staff = null; return state; }
-    let snap;
-    try {
-      snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
-    } catch (err) {
-      throw friendly(err);
+    // A phone that just woke up often fails the first read. Try again before
+    // telling the person at the desk that the system is unreachable.
+    let snap = null, last = null;
+    for (let attempt = 0; attempt < 3 && !snap; attempt++) {
+      try {
+        snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
+      } catch (err) {
+        last = err;
+        if (!/offline|unavailable|network/i.test(String(err && (err.code || err.message)))) throw friendly(err);
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
     }
+    if (!snap) throw friendly(last);
     state.staff = snap.exists() ? { id: snap.id, ...snap.data() } : null;
     if (state.staff && !state.staff.user_id) state.staff.user_id = user.uid;
     state.role = state.staff && state.staff.active !== false ? (state.staff.role || "none") : "none";
