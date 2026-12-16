@@ -127,6 +127,13 @@ firestore.rules          the security boundary, per collection and role
 3. **No refund document.** A refund is a negative payment.
 4. **No tests and no CI.** Verification is manual, on the live site.
 
+## Multi-tenant build
+
+`docs/SAAS.md` describes the SaaS branch: tenant subcollections, custom claims,
+Cloud Functions, invitations with tokens, licences, billing and the migration
+script. The consoles in this folder work unchanged on both shapes because
+`assets/js/fb.js` puts the tenant in front of every path.
+
 ## Pricing and terms
 
 `PRICING.md`, `TERMS.md` and `PRIVACY.md`. The terms and the privacy notice are

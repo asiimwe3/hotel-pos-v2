@@ -134,8 +134,13 @@ const chargedFor = (id) => sum(state.payments.filter((p) => p.booking_id === id 
 const totalFor = (b) => splitTax(b.rate).gross + chargedFor(b.id);
 const balanceOf = (b) => totalFor(b) - paidFor(b.id);
 const inHouse = () => state.bookings.filter((b) => b.status === "Checked In");
-const canManage = () => state.role === "ceo" || state.role === "manager";
-const isCeo = () => state.role === "ceo";
+// ceo and manager are the old names kept for the single-hotel consoles; owner
+// is the SaaS name for the person who pays for the hotel; platform is DeryCode.
+const canManage = () => ["owner", "ceo", "manager"].includes(state.role);
+const isCeo = () => state.role === "ceo" || state.role === "owner";
+const isPlatform = () => state.role === "platform" || (window.FB && FB.claims && FB.claims.platform === true);
+const licenceStatus = () => (window.FB && FB.claims && FB.claims.status) || "active";
+const licenceLive = () => ["active", "trialing", "past_due", "none"].includes(licenceStatus());
 // Deleting or voiding a transaction is the CEO's right alone. The manager
 // runs the hotel and its settings but cannot destroy the books.
 const canDeleteTx = () => state.role === "ceo";
@@ -169,10 +174,12 @@ const kpiGrid = (pairs) => `<div class="kpis">${pairs.map(([k, v]) => `<div clas
 const table = (cols, rows, empty) => `<div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="${cols.length}" class="empty">${esc(empty)}</td></tr>`}</tbody></table></div>`;
 
 function applyRole() {
-  const label = { ceo: "CEO and directors", manager: "Manager", receptionist: "Reception desk" }[state.role];
+  const label = { owner: "Hotel owner", ceo: "CEO and directors", manager: "Manager", receptionist: "Reception desk", platform: "Platform" }[state.role];
   const who = state.me && state.me.full_name ? state.me.full_name + " · " : "";
   if ($("who")) $("who").textContent = state.role === "none" ? `${session && session.user ? session.user.email : ""} · no hotel role assigned` : `${who}${label}`;
-  const allowed = MODE === "admin" ? isCeo() : MODE === "manager" ? canManage() : state.role !== "none";
+  const allowed = MODE === "admin" ? (isCeo() || isPlatform())
+    : MODE === "manager" ? (canManage() || isPlatform())
+    : state.role !== "none";
   if (!allowed) {
     $("app").hidden = true;
     if ($("denied")) {
@@ -202,6 +209,16 @@ async function boot() {
   if (!user) { $("login").hidden = false; return; }
   session = { user: FB.sessionUser() };
   $("login").hidden = true;
+  if (!licenceLive()) {
+    $("app").hidden = true;
+    if ($("denied")) {
+      $("denied").hidden = false;
+      $("denied-msg").textContent = licenceStatus() === "cancelled"
+        ? "This hotel's licence was cancelled. The owner can renew it on the billing screen; nothing has been deleted."
+        : "This hotel's licence has lapsed, so the books are locked for now. The owner can renew it on the billing screen; nothing has been deleted.";
+    }
+    return;
+  }
   try {
     await loadData();
     if (!applyRole()) return;

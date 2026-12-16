@@ -1,1 +1,6 @@
-{ "projects": { "default": "REPLACE_WITH_PROJECT_ID" } }
+{
+  "projects": {
+    "default": "hotel-system-8d90a",
+    "prod": "hotel-system-8d90a"
+  }
+}

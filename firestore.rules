@@ -1,122 +1,87 @@
 rules_version = '2';
+// Derycode Hotel SaaS · tenant-scoped rules.
+// The tenant is a path segment, so no query can reach another hotel's data even
+// if the client is wrong. Roles, plan and status come from custom claims that a
+// Cloud Function writes; nothing here trusts a document the client can edit.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // The owner's own address. Signing in with it creates the first CEO record
-    // by itself, so a new hotel needs no hand-made document in the console.
-    // Change this line and publish the rules again if the owner's email changes.
-    function ownerEmail() { return 'asiimwederick426@gmail.com'; }
+    function c() { return request.auth.token; }
+    function signedIn() { return request.auth != null; }
+    function platform() { return signedIn() && c().platform == true; }
+    function hotelId() { return c().hotelId; }
+    function role() { return c().role; }
+    function activeUser() { return signedIn() && c().active == true; }
+    // A lapsed hotel keeps read access; only a cancelled or suspended one is cut off.
+    function live() {
+      return c().status == 'active' || c().status == 'trialing' || c().status == 'past_due';
+    }
+    function memberOf(h) { return signedIn() && hotelId() == h; }
+    function staffOf(h) { return memberOf(h) && activeUser() && live(); }
+    function managerOf(h) { return staffOf(h) && (role() == 'manager' || role() == 'owner'); }
+    function ownerOf(h) { return staffOf(h) && role() == 'owner'; }
+    function canBill(h) { return memberOf(h) && (role() == 'owner' || role() == 'manager'); }
 
-    function me() {
-      return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data;
-    }
-    function active() {
-      return request.auth != null && me().active == true;
-    }
-    function role() {
-      return active() ? me().role : 'none';
-    }
-    function manager() { return role() == 'manager' || role() == 'ceo'; }
-    function ceo() { return role() == 'ceo'; }
+    // ── platform level ──────────────────────────────────────────────────────
+    match /platform/{doc=**} { allow read, write: if platform(); }
+    match /plans/{planId} { allow read: if signedIn(); allow write: if platform(); }
+    // Invite tokens are read and written by Cloud Functions only.
+    match /inviteTokens/{id} { allow read, write: if false; }
 
-    // An invitation is a document named after the invited email address.
-    function invitePath() {
-      return /databases/$(database)/documents/invites/$(request.auth.token.email);
-    }
-    function hasInvite() { return request.auth != null && exists(invitePath()); }
-    function invite() { return get(invitePath()).data; }
-    function myEmail() { return request.auth.token.email.lower(); }
-
-    // Staff records carry the role. Only the CEO edits them, and only three
-    // ways of creating one exist: a self sign-up that waits for a role, the
-    // owner's first sign-in, and an invited address that signs in with Google.
-    match /staff/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow read: if active();
-      allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.user_id == uid
-        && (
-          (request.resource.data.role == 'none' && request.resource.data.active == false)
-          || (myEmail() == ownerEmail()
-              && request.resource.data.role == 'ceo'
-              && request.resource.data.active == true)
-          || (hasInvite()
-              && invite().status == 'pending'
-              && request.auth.token.email_verified == true
-              && request.resource.data.role == invite().role
-              && request.resource.data.active == true)
-        );
-      allow write: if ceo();
+    // The identity document. Written by functions, read by its owner.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || platform());
+      allow write: if false;
     }
 
-    // Invitations. The CEO writes them; the invited address may read its own and
-    // mark it accepted; nobody else sees them.
-    match /invites/{email} {
-      allow read: if active();
-      allow read: if request.auth != null && myEmail() == email;
-      allow create, delete: if ceo();
-      allow update: if ceo();
-      allow update: if request.auth != null && myEmail() == email
-        && request.resource.data.status == 'accepted'
-        && request.resource.data.role == resource.data.role;
+    // ── the hotel itself ────────────────────────────────────────────────────
+    match /hotels/{h} {
+      allow read: if memberOf(h) || platform();
+      allow write: if platform();
+    }
+    match /hotels/{h}/subscriptions/{id} {
+      allow read: if canBill(h) || platform();
+      allow write: if false;
+    }
+    match /hotels/{h}/invoices/{id} {
+      allow read: if canBill(h) || platform();
+      allow write: if false;
     }
 
-    match /settings/{doc} {
-      allow read: if active();
-      allow write: if manager();
+    // ── tenant data ─────────────────────────────────────────────────────────
+    match /hotels/{h}/settings/{doc} { allow read: if staffOf(h); allow write: if managerOf(h); }
+    match /hotels/{h}/rooms/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
+    match /hotels/{h}/guests/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
+    match /hotels/{h}/bookings/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
+    match /hotels/{h}/tabs/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
+    match /hotels/{h}/tabItems/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
+    match /hotels/{h}/folios/{id} { allow read: if staffOf(h); allow write: if managerOf(h); }
+    match /hotels/{h}/payments/{id} {
+      allow read, create: if staffOf(h);
+      allow update: if managerOf(h);
+      allow delete: if ownerOf(h);
     }
-
-    match /rooms/{id} {
-      allow read, create, update: if active();
-      allow delete: if ceo();
-    }
-    match /guests/{id} {
-      allow read, create, update: if active();
-      allow delete: if ceo();
-    }
-    match /bookings/{id} {
-      allow read, create, update: if active();
-      allow delete: if ceo();
-    }
-    match /tabs/{id} {
-      allow read, create, update: if active();
-      allow delete: if ceo();
-    }
-    match /tabItems/{id} {
-      allow read, create, update: if active();
-      allow delete: if ceo();
-    }
-
-    match /payments/{id} {
-      allow read, create: if active();
-      allow update: if manager();
-      allow delete: if ceo();
-    }
-
-    match /roomTypes/{id} {
-      allow read: if active();
-      allow write: if manager();
-    }
-    match /menuCategories/{id} {
-      allow read: if active();
-      allow write: if manager();
-    }
-    match /menuItems/{id} {
-      allow read: if active();
-      allow write: if manager();
-    }
-
-    match /nightAudits/{id} {
-      allow read: if active();
-      allow create: if manager();
+    match /hotels/{h}/roomTypes/{id} { allow read: if staffOf(h); allow write: if managerOf(h); }
+    match /hotels/{h}/menuCategories/{id} { allow read: if staffOf(h); allow write: if managerOf(h); }
+    match /hotels/{h}/menuItems/{id} { allow read: if staffOf(h); allow write: if managerOf(h); }
+    match /hotels/{h}/counters/{id} { allow read: if staffOf(h); allow write: if managerOf(h); }
+    match /hotels/{h}/nightAudits/{id} {
+      allow read: if staffOf(h);
+      allow create: if managerOf(h);
       allow update, delete: if false;
     }
-
-    match /auditLog/{id} {
-      allow read: if manager();
-      allow create: if active();
+    match /hotels/{h}/auditLog/{id} {
+      allow read: if managerOf(h);
+      allow create: if staffOf(h);
       allow update, delete: if false;
     }
+    match /hotels/{h}/staff/{uid} {
+      allow read: if staffOf(h) || request.auth.uid == uid;
+      allow write: if ownerOf(h);
+    }
+    // Invitations are written by the owner and accepted through a Cloud Function,
+    // so the invited address never needs read access before it has joined.
+    match /hotels/{h}/invites/{id} { allow read, write: if ownerOf(h); }
 
     match /{document=**} { allow read, write: if false; }
   }

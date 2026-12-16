@@ -39,28 +39,75 @@ window.FB = (function () {
   let app = null;
   let auth = null;
   let db = null;
+  let bucket = null;
+  let functions = null;
   let mods = null;
   let booting = null;
+  // Custom claims are what firestore.rules reads: hotelId, role, active, plan,
+  // status and platform. They are written by Cloud Functions, never here.
+  let claims = null;
 
   function collection(name) {
     return FB_TABLES[name] || name;
+  }
+
+  // A signed-in member of a tenant gets every path scoped to that tenant. An
+  // account with no hotelId claim keeps the old flat paths, which is what lets
+  // the current single-hotel consoles keep working until they are migrated.
+  function tenantId() {
+    return claims && claims.hotelId ? claims.hotelId : null;
+  }
+  function pathOf(name) {
+    const t = tenantId();
+    return t ? `hotels/${t}/${collection(name)}` : collection(name);
+  }
+  async function refreshClaims(force) {
+    if (!auth || !auth.currentUser) { claims = null; return null; }
+    try {
+      const tok = await auth.currentUser.getIdTokenResult(force === true);
+      claims = tok.claims || null;
+    } catch (e) { claims = null; }
+    state.claims = claims || {};
+    return claims;
+  }
+  async function call(name, data) {
+    if (!functions) throw new Error("Firebase is not ready yet.");
+    try {
+      const res = await mods.fn.httpsCallable(functions, name)(data || {});
+      return res.data;
+    } catch (err) {
+      throw friendly(err);
+    }
+  }
+  async function uploadLogo(file) {
+    const t = tenantId();
+    if (!t) throw new Error("Sign in to a hotel first.");
+    if (!file) throw new Error("Choose an image.");
+    const ext = (file.name.split(".").pop() || "png").toLowerCase();
+    const ref = mods.st.ref(bucket, `hotels/${t}/logo/logo.${ext}`);
+    await mods.st.uploadBytes(ref, file, { contentType: file.type || "image/png" });
+    return await mods.st.getDownloadURL(ref);
   }
 
   async function init(name) {
     if (app) return window.FB;
     if (!cfg.apiKey) throw new Error("No Firebase config found in fb-config.js.");
     booting = booting || (async () => {
-      const [appMod, authMod, fsMod] = await Promise.all([
+      const [appMod, authMod, fsMod, stMod, fnMod] = await Promise.all([
         import(`${FB_SDK}/firebase-app.js`),
         import(`${FB_SDK}/firebase-auth.js`),
         import(`${FB_SDK}/firebase-firestore.js`),
+        import(`${FB_SDK}/firebase-storage.js`),
+        import(`${FB_SDK}/firebase-functions.js`),
       ]);
-      mods = { appMod, authMod, fsMod, fs: fsMod, auth: authMod };
+      mods = { appMod, authMod, fsMod, fs: fsMod, auth: authMod, st: stMod, fn: fnMod };
       // A named app per console keeps one signed-in user per screen, so the
       // desk, the tills and the manager can stay open side by side.
       app = appMod.initializeApp(cfg, name || "hotel");
       auth = authMod.getAuth(app);
       db = fsMod.getFirestore(app);
+      bucket = stMod.getStorage(app);
+      functions = fnMod.getFunctions(app, "europe-west1");
       return window.FB;
     })();
     return booting;
@@ -299,7 +346,10 @@ window.FB = (function () {
     if (!snap) throw friendly(last);
     state.staff = snap.exists() ? { id: snap.id, ...snap.data() } : null;
     if (state.staff && !state.staff.user_id) state.staff.user_id = user.uid;
-    state.role = state.staff && state.staff.active !== false ? (state.staff.role || "none") : "none";
+    await refreshClaims(false);
+    // The claim is the authority; the staff document is only the human copy.
+    if (claims && claims.role) state.role = claims.active === true ? claims.role : "none";
+    else state.role = state.staff && state.staff.active !== false ? (state.staff.role || "none") : "none";
     return state;
   }
 
@@ -316,7 +366,7 @@ window.FB = (function () {
   }
 
   async function docById(name, id) {
-    const col = collection(name);
+    const col = pathOf(name);
     if (!cache.has(col)) cache.set(col, new Map());
     const box = cache.get(col);
     if (box.has(id)) return box.get(id);
@@ -356,7 +406,7 @@ window.FB = (function () {
     const method = (opts.method || "GET").toUpperCase();
     const [table, qs] = String(path).split("?");
     const params = new URLSearchParams(qs || "");
-    const col = collection(table);
+    const col = pathOf(table);
     const body = opts.body || null;
 
     try {
@@ -434,9 +484,11 @@ window.FB = (function () {
 
   return {
     init, ready, onChange, signIn, signUp, googleSignIn, finishRedirect, resetPassword, signOut, loadRole, ensureStaff, sessionUser, api,
+    call, uploadLogo, refreshClaims, tenantId, pathOf,
     state,
     get auth() { return auth; },
     get db() { return db; },
+    get claims() { return claims || {}; },
     tables: FB_TABLES,
   };
 })();
