@@ -663,3 +663,22 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
   body { background: #fff; }
   @page { margin: 12mm; }
 }
+
+/* SaaS pass: consoles have to work on a phone at the front desk. */
+@media (max-width: 900px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bar { flex-wrap: wrap; gap: 8px; }
+  .bar nav { flex-wrap: wrap; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .login-card { padding: 22px; }
+}
+@media (max-width: 560px) {
+  .kpis { grid-template-columns: 1fr; }
+  .tab { padding: 8px 10px; font-size: 13px; }
+  input, select { font-size: 16px; }
+  .landing-links { grid-template-columns: 1fr; }
+}
+.landing-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
+.landing-links a { display: block; padding: 16px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink); background: #fff; }
+.landing-links a strong { display: block; margin-bottom: 4px; }
+.landing-links a span { color: var(--muted); font-size: 13px; }
