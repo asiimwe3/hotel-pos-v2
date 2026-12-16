@@ -80,14 +80,22 @@ async function apiByTime(path, pageSize = 1000, max = 5000) {
   return out;
 }
 
+// A member of staff with no role yet is refused every read by the rules. That
+// is correct, but it must not surface as a crash: the console needs to load far
+// enough to say "you are waiting for a role" and name the reason.
+const permitted = (call, fallback) => call.catch((err) => {
+  if (/role does not allow|permission|insufficient/i.test(String(err && err.message))) return fallback;
+  throw err;
+});
+
 async function loadData() {
   const [rooms, bookings, guests, payments, settings, staff] = await Promise.all([
-    api("rooms?select=id,room_number,status,cleaning_status,notes,room_type_id,room_types(name,base_rate)&order=room_number"),
-    apiByTime("bookings?select=id,booking_ref,guest_id,room_id,arrival_date,departure_date,status,rate,deposit,created_at,guests(full_name,phone),rooms(room_number)"),
-    apiByTime("guests?select=id,guest_ref,full_name,phone,email,nationality,id_number,created_at"),
-    apiByTime("payments?select=id,receipt_number,booking_id,guest_id,amount,method,kind,status,created_at,bookings(booking_ref),guests(full_name)"),
-    api("settings?select=key,value"),
-    api("staff?select=id,user_id,email,full_name,role,active&order=role"),
+    permitted(api("rooms?select=id,room_number,status,cleaning_status,notes,room_type_id,room_types(name,base_rate)&order=room_number"), []),
+    permitted(apiByTime("bookings?select=id,booking_ref,guest_id,room_id,arrival_date,departure_date,status,rate,deposit,created_at,guests(full_name,phone),rooms(room_number)"), []),
+    permitted(apiByTime("guests?select=id,guest_ref,full_name,phone,email,nationality,id_number,created_at"), []),
+    permitted(apiByTime("payments?select=id,receipt_number,booking_id,guest_id,amount,method,kind,status,created_at,bookings(booking_ref),guests(full_name)"), []),
+    permitted(api("settings?select=key,value"), []),
+    permitted(api("staff?select=id,user_id,email,full_name,role,active&order=role"), []),
   ]);
   Object.assign(state, { rooms: rooms || [], bookings: bookings || [], guests: guests || [], payments: payments || [], staff: staff || [], settings: {} });
   (settings || []).forEach((r) => { state.settings[r.key] = r.value; });
