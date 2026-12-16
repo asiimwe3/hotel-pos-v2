@@ -202,6 +202,24 @@ function applyRole() {
   return true;
 }
 
+// Everything a console shows belongs to the hotel this account is attached to.
+// The name and the licence come from the tenant, not from the page.
+function paintTenant() {
+  const claims = (window.FB && FB.state && FB.state.claims) || {};
+  const name = state.settings.hotel_name || "Derycode Hotel";
+  if (document.title.indexOf("Derycode Hotel") === 0) document.title = name + document.title.slice("Derycode Hotel".length);
+  const brand = document.querySelector("[data-hotel-name]");
+  if (brand) brand.textContent = name;
+  const status = claims.status || "active";
+  if (["active", "trialing", "past_due"].indexOf(status) === -1) {
+    const bar = document.createElement("div");
+    bar.id = "licence-banner";
+    bar.style.cssText = "background:#fdecea;color:#8a1c1c;padding:10px 16px;font:600 13px system-ui;text-align:center";
+    bar.textContent = "This hotel's subscription is " + status + ". Changes are blocked until it is renewed.";
+    document.body.prepend(bar);
+  }
+}
+
 async function boot() {
   await FB.init(FB_APP);
   try { await FB.finishRedirect(); } catch (err) { if ($("login-error")) $("login-error").textContent = err.message; }
@@ -221,6 +239,7 @@ async function boot() {
   }
   try {
     await loadData();
+    paintTenant();
     if (!applyRole()) return;
     $("app").hidden = false;
     if (window.renderConsole) renderConsole();

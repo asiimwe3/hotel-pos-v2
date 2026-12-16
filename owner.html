@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derycode Hotel · Owner</title>
+<meta name="theme-color" content="#0d1a29">
+<link rel="stylesheet" href="assets/css/app.css?v=20261216d">
+</head>
+<body data-mode="admin">
+
+<div id="login" class="login">
+  <form id="login-form" class="login-card">
+    <div class="mark">DH</div>
+    <h1>Derycode Hotel</h1>
+    <p class="sub">Sign in to your hotel console</p>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="primary">Sign in</button>
+    <p id="login-error" class="error"></p>
+    <div class="or"><span>or</span></div>
+    <button type="button" id="google-signin" class="google">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/></svg>
+      Continue with Google
+    </button>
+    <p id="login-note" class="note"></p>
+    <p class="switch"><button type="button" id="forgot-password" class="link">Forgot your password?</button></p>
+    <p class="switch"><button type="button" id="show-signup" class="link">New staff? Create an account</button></p>
+  </form>
+</div>
+
+<div id="signup" class="login" hidden>
+  <form id="signup-form" class="login-card">
+    <div class="mark">DH</div>
+    <h1>Create your account</h1>
+    <p class="sub">A manager or the CEO gives you a role once you have signed up.</p>
+    <label>Full name<input id="su-name" type="text" autocomplete="name" required></label>
+    <label>Email<input id="su-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="su-password" type="password" autocomplete="new-password" minlength="6" required></label>
+    <button type="submit" class="primary">Create account</button>
+    <p id="signup-error" class="error"></p>
+    <div class="or"><span>or</span></div>
+    <button type="button" id="google-signup" class="google">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/></svg>
+      Sign up with Google
+    </button>
+    <p class="switch"><button type="button" id="show-login" class="link">Back to sign in</button></p>
+  </form>
+</div>
+
+<div id="denied" class="login" hidden>
+  <div class="login-card">
+    <div class="mark">DH</div>
+    <h1>Wrong console</h1>
+    <p class="sub" id="denied-msg"></p>
+    <button id="denied-out" class="primary">Sign out</button>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="bar">
+    <div class="brand">
+      <span class="mark small">DH</span>
+      <div><h1 id="hotel-name">Directors</h1><p class="sub" id="who"></p></div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="dashboard">Dashboard</button>
+      <button class="tab" data-view="payments">Payments</button>
+      <button class="tab" data-view="staff">Staff and rights</button>
+      <button class="tab" data-view="pos">Restaurant &amp; bar</button>
+    <button data-view="settings" class="tab">Settings</button></nav>
+    <div class="controls">
+      <span class="cross"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="ceo.html">CEO</a></span>
+      <span id="sync-pill" class="pill">connecting</span>
+      <button id="signout" class="ghost">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section id="view-dashboard" class="view">
+      <div class="kpis" id="dir-kpis"></div>
+      <div id="audit-panel"></div>
+      <div class="section-head"><h2>Takings, last 14 days</h2></div>
+      <div class="chart" id="chart" style="display:flex;gap:5px;align-items:flex-end;height:140px"></div>
+      <div class="section-head"><h2>Money by method, this month</h2></div>
+      <div class="table-wrap"><table id="tbl-methods"></table></div>
+      <div class="section-head"><h2>Arrivals, next 7 days</h2></div>
+      <div class="table-wrap"><table id="tbl-arrivals"></table></div>
+      <div class="section-head"><h2>Rates the desk sells at</h2></div>
+      <div class="table-wrap"><table id="tbl-rates"></table></div>
+
+    <section id="view-payments" class="view" hidden>
+      <div class="section-head"><h2>Payments</h2></div>
+      <div class="table-wrap" id="tbl-payments"></div>
+    </section>
+    <section id="view-staff" class="view" hidden>
+      <div class="section-head"><h2>Staff and rights</h2></div>
+      <div class="table-wrap"><table id="tbl-staff"></table></div>
+      <div class="section-head"><h2>Hotel settings</h2></div>
+      <div class="card" style="padding:16px"><div class="row" id="settings-row"></div></div>
+    </section>
+    <section id="view-pos" class="view" hidden>
+      <div class="section-head"><h2>Restaurant and bar</h2><div class="row" id="pos-tools"></div></div>
+      <div id="pos-body"></div>
+    </section>
+  <section id="view-settings" class="view" hidden><div class="section-head"><h2>Settings</h2><p class="sub">Hotel details and the rates the desk sells at.</p></div><div id="settings-body"></div></section>
+</main>
+</div>
+
+<div id="modal" class="modal">
+  <form class="modal-card" id="modal-form">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="row end" style="margin-top:16px">
+      <button type="button" class="ghost" id="modal-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<div id="print-area"></div>
+
+<script src="assets/js/fb-config.js?v=20261216d"></script>
+<script src="assets/js/fb.js?v=20261216d"></script>
+<script src="assets/js/core.js?v=20261216d"></script>
+<script src="assets/js/books.js?v=20261216d"></script>
+<script src="assets/js/views.js?v=20261216d"></script>
+<script src="assets/js/pos.js?v=20261216d"></script>
+</body>
+</html>
