@@ -21,14 +21,25 @@ Firestore starts locked.
    and the screen says so.
 5. Build, Authentication, Templates, *Password reset*: check the sender name and
    reply-to. That is the email the "Forgot your password?" link sends.
-6. Build, Authentication, Users, Add user, once, for the CEO:
-   - ceo@derycode.online
+6. Build, Authentication, Users: nothing to add by hand. The owner's address
+   (`ownerEmail` in `assets/js/fb-config.js`, also written in `firestore.rules`)
+   becomes the CEO the first time it signs in, because the rules allow exactly
+   that one address to create its own CEO record.
 
-   That first account has to exist before anyone can approve anybody, so it is
-   made by hand. Every other member of staff creates their own account from the
-   sign-in screen: "New staff? Create an account". Copy the CEO user's UID.
+   Every other member of staff is invited from the Staff tab in the directors
+   console, then signs in with Google using the invited address.
 
-## 2. Give each user a role
+## 2. Roles, without touching the console
+
+The CEO opens the directors console, Staff tab, *Invite staff*, and gives an
+email, a name and a role. That writes a document to `invites` named after the
+address. When that person signs in with Google, the rules allow them to create
+their own staff record with the invited role, and the app marks the invitation
+accepted. Nobody types a UID anywhere.
+
+The console is only needed for the two things below, and only once.
+
+## 2b. If a role ever has to be changed by hand
 
 Firestore, start collection `staff`, document ID = the user's UID, fields:
 

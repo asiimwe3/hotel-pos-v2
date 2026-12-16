@@ -115,6 +115,7 @@ window.FB = (function () {
   async function signIn(email, password) {
     try {
       const cred = await mods.authMod.signInWithEmailAndPassword(auth, email, password);
+      await ensureStaff(cred.user);
       await loadRole();
       return cred.user;
     } catch (err) {
@@ -130,12 +131,59 @@ window.FB = (function () {
       const cred = await mods.authMod.createUserWithEmailAndPassword(auth, email, password);
       const name = (fullName || "").trim();
       if (name) { try { await mods.authMod.updateProfile(cred.user, { displayName: name }); } catch (e) { /* cosmetic */ } }
-      await pendingStaffDoc(cred.user, name);
+      await ensureStaff(cred.user);
       await loadRole();
       return cred.user;
     } catch (err) {
       throw friendly(err);
     }
+  }
+
+  async function writeStaffDoc(user, fields) {
+    await mods.fs.setDoc(mods.fs.doc(db, "staff", user.uid), {
+      user_id: user.uid,
+      email: user.email,
+      full_name: (fields.full_name || user.displayName || user.email || "").trim(),
+      role: fields.role || "none",
+      active: fields.active === true,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  async function readInvite(email) {
+    if (!email) return null;
+    try {
+      const snap = await mods.fs.getDoc(mods.fs.doc(db, "invites", String(email).toLowerCase()));
+      return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    } catch (e) { return null; }
+  }
+
+  // One sign-in path for everybody. An existing staff record is used as it is;
+  // the owner's address bootstraps itself as the CEO; an invited address gets
+  // the role it was invited with; anything else waits for a role. Nobody has to
+  // create a document in the Firebase console.
+  async function ensureStaff(user) {
+    const snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
+    if (snap.exists()) return { created: false, role: (snap.data() || {}).role || "none" };
+    const email = String(user.email || "").toLowerCase();
+    const owner = String(cfg.ownerEmail || "").toLowerCase();
+    if (owner && email === owner) {
+      await writeStaffDoc(user, { role: "ceo", active: true });
+      return { created: true, role: "ceo" };
+    }
+    const invite = await readInvite(email);
+    if (invite && invite.status === "pending") {
+      await writeStaffDoc(user, { role: invite.role || "receptionist", active: true, full_name: invite.full_name });
+      try {
+        await mods.fs.updateDoc(mods.fs.doc(db, "invites", email), {
+          status: "accepted", accepted_by: user.uid, accepted_at: new Date().toISOString(),
+        });
+      } catch (e) { /* the record is what matters, the invite can stay pending */ }
+      return { created: true, role: invite.role || "receptionist" };
+    }
+    // No invitation: the account exists but waits for a role.
+    try { await writeStaffDoc(user, { role: "none", active: false }); } catch (e) { /* rules decide */ }
+    return { created: true, role: "none" };
   }
 
   // A brand new account starts with no role and active false, so it can sign in
@@ -162,8 +210,7 @@ window.FB = (function () {
   // Everything that has to happen once Google hands us a user, whether that came
   // from a popup or from coming back after a full-page redirect.
   async function afterGoogle(user) {
-    const snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
-    if (!snap.exists()) await pendingStaffDoc(user);
+    await ensureStaff(user);
     await loadRole();
     return user;
   }
@@ -348,6 +395,11 @@ window.FB = (function () {
       }
 
       if (method === "POST") {
+        if (table === "invites" && body && body.email) {
+          const id = String(body.email).trim().toLowerCase();
+          await mods.fs.setDoc(mods.fs.doc(db, col, id), { ...body, email: id, created_at: new Date().toISOString() }, { merge: true });
+          return [{ id, ...body }];
+        }
         if (table === "settings" && body && body.key) {
           // Settings are keyed by their name, which is what on_conflict=key meant.
           await mods.fs.setDoc(mods.fs.doc(db, col, String(body.key)), { ...body, updated_at: new Date().toISOString() }, { merge: true });
@@ -381,7 +433,7 @@ window.FB = (function () {
   }
 
   return {
-    init, ready, onChange, signIn, signUp, googleSignIn, finishRedirect, resetPassword, signOut, loadRole, sessionUser, api,
+    init, ready, onChange, signIn, signUp, googleSignIn, finishRedirect, resetPassword, signOut, loadRole, ensureStaff, sessionUser, api,
     state,
     get auth() { return auth; },
     get db() { return db; },

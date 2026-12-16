@@ -10,7 +10,7 @@ const SESSION_KEY = `dery.hotel.v2.${MODE}${OUTLET ? "." + OUTLET : ""}`;
 const FB_APP = `hotel-${MODE}${OUTLET ? "-" + OUTLET : ""}`;
 
 let session = null;
-const state = { rooms: [], bookings: [], guests: [], payments: [], staff: [], settings: {}, role: "none", me: null };
+const state = { rooms: [], bookings: [], guests: [], payments: [], staff: [], invites: [], settings: {}, role: "none", me: null };
 
 const $ = (id) => document.getElementById(id);
 const money = (n) => `${state.settings.currency || "UGX"} ${Number(n || 0).toLocaleString()}`;
@@ -89,15 +89,16 @@ const permitted = (call, fallback) => call.catch((err) => {
 });
 
 async function loadData() {
-  const [rooms, bookings, guests, payments, settings, staff] = await Promise.all([
+  const [rooms, bookings, guests, payments, settings, staff, invites] = await Promise.all([
     permitted(api("rooms?select=id,room_number,status,cleaning_status,notes,room_type_id,room_types(name,base_rate)&order=room_number"), []),
     permitted(apiByTime("bookings?select=id,booking_ref,guest_id,room_id,arrival_date,departure_date,status,rate,deposit,created_at,guests(full_name,phone),rooms(room_number)"), []),
     permitted(apiByTime("guests?select=id,guest_ref,full_name,phone,email,nationality,id_number,created_at"), []),
     permitted(apiByTime("payments?select=id,receipt_number,booking_id,guest_id,amount,method,kind,status,created_at,bookings(booking_ref),guests(full_name)"), []),
     permitted(api("settings?select=key,value"), []),
     permitted(api("staff?select=id,user_id,email,full_name,role,active&order=role"), []),
+    permitted(api("invites?select=*"), []),
   ]);
-  Object.assign(state, { rooms: rooms || [], bookings: bookings || [], guests: guests || [], payments: payments || [], staff: staff || [], settings: {} });
+  Object.assign(state, { rooms: rooms || [], bookings: bookings || [], guests: guests || [], payments: payments || [], staff: staff || [], invites: invites || [], settings: {} });
   (settings || []).forEach((r) => { state.settings[r.key] = r.value; });
   state.me = state.staff.find((s) => s.user_id && session.user && s.user_id === session.user.id) || null;
   state.role = state.me && state.me.active ? state.me.role : "none";
@@ -182,7 +183,7 @@ function applyRole() {
       const uid = session && session.user ? session.user.id : "unknown";
       $("denied-msg").textContent = state.role === "none"
         ? (!state.me
-            ? `No staff record for ${who}. Its user id is ${uid}. In Firestore, the staff document's ID must be exactly that user id.`
+            ? `No staff record and no invitation for ${who}. Ask the CEO to invite this exact address, then sign in again.`
             : state.me.active === false
               ? `The staff record for ${who} exists, but active is not true. Open it and set active to boolean true.`
               : `The staff record for ${who} has role "${state.me.role}". Set role to ceo, manager or receptionist.`)

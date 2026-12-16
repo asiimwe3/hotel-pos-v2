@@ -8,5 +8,8 @@ window.HOTEL_FB = {
   storageBucket: "hotel-system-8d90a.firebasestorage.app",
   messagingSenderId: "305339078081",
   appId: "1:305339078081:web:bb730f340b09d7e7200b40",
-  measurementId: "G-PLBCP128BW"
+  measurementId: "G-PLBCP128BW",
+  // Signing in with this address creates the first CEO record by itself.
+  // The same address is in firestore.rules; change both together.
+  ownerEmail: "asiimwederick426@gmail.com"
 };

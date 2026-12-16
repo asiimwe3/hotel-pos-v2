@@ -21,6 +21,24 @@ step. Deployed from this repo to GitHub Pages; the data lives in Firebase
 Every console keeps its own Firebase session, so the desk, the tills and the
 manager can stay signed in side by side on one machine.
 
+## Setting up a hotel, with no console work
+
+1. Publish `firestore.rules` once. That is the only Firebase console step.
+2. Sign in at the CEO link with the owner's Google account. The address in
+   `assets/js/fb-config.js` (`ownerEmail`) and in the rules creates its own CEO
+   staff record on first sign-in.
+3. In the Staff tab, *Invite staff*: type their email, name and role.
+4. They open any console, tap *Continue with Google* using that address, and the
+   invited role is applied to them automatically. The invitation is marked
+   accepted.
+
+No document is ever created by hand. An address that was never invited can still
+sign in, but it lands on the "waiting for a role" screen until the CEO gives it
+one, which is the safe direction to fail.
+
+Changing the owner's email means editing it in `fb-config.js` and in
+`firestore.rules`, then publishing the rules again.
+
 ## Signing in
 
 Email and password, *Continue with Google*, or *New staff? Create an account*.

@@ -198,7 +198,57 @@ function renderStaff() {
       : `<span class="tag">${esc(ROLE_LABEL[s.role] || s.role)}</span>`}</td>
     <td>${s.active ? "Active" : (s.role && s.role !== "none" ? "Suspended" : "Waiting for a role")}</td>
     <td>${isCeo() ? `<button class="mini ghost" data-act="toggle-staff" data-id="${s.id}" data-active="${s.active}">${s.active ? "Suspend" : "Activate"}</button>` : ""}</td></tr>`);
-  $("tbl-staff").innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="5" class="empty">No staff yet.</td></tr>`}</tbody>`;
+  $("tbl-staff").innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="5" class="empty">No staff yet. Invite somebody and they appear here the moment they sign in.</td></tr>`}</tbody>`;
+  renderInvites();
+}
+
+// The CEO invites by email address. The person signs in with Google using that
+// address and the role is applied for them, so no document is ever made by hand.
+function renderInvites() {
+  const table = $("tbl-staff");
+  if (!table) return;
+  const section = table.closest("section");
+  if (!section) return;
+  const head = section.querySelector(".section-head");
+  if (head && isCeo() && !head.querySelector("#btn-invite")) {
+    const btn = document.createElement("button");
+    btn.className = "primary";
+    btn.id = "btn-invite";
+    btn.textContent = "Invite staff";
+    btn.addEventListener("click", inviteModal);
+    head.appendChild(btn);
+  }
+  let box = $("tbl-invites");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "tbl-invites";
+    box.className = "table-wrap";
+    section.appendChild(box);
+  }
+  const invites = state.invites || [];
+  box.innerHTML = `<table><thead><tr><th>Invited</th><th>Name</th><th>Role</th><th>Status</th></tr></thead>
+    <tbody>${invites.length
+      ? invites.map((i) => `<tr><td><strong>${esc(i.email)}</strong></td><td>${esc(i.full_name || "")}</td><td>${esc(ROLE_LABEL[i.role] || i.role)}</td><td><span class="tag">${esc(i.status || "pending")}</span></td></tr>`).join("")
+      : `<tr><td colspan="4" class="empty">No invitations yet.</td></tr>`}</tbody></table>`;
+}
+
+function inviteModal() {
+  openModal("Invite staff", [
+    { name: "email", label: "Their email (they sign in with Google using this)", type: "email", required: true },
+    { name: "full_name", label: "Full name" },
+    { name: "role", label: "Role", type: "select", options: [
+      { value: "receptionist", label: "Reception desk" },
+      { value: "manager", label: "Manager" },
+      { value: "ceo", label: "CEO and directors" },
+    ] },
+  ], async () => {
+    const f = fieldValues();
+    const email = String(f.email || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) throw new Error("Give the address they will sign in with.");
+    await api("invites?on_conflict=email", { method: "POST", body: { email, full_name: f.full_name, role: f.role, status: "pending", invited_by: session.user.email } });
+    if (window.BOOKS) BOOKS.logEvent("Staff invited", `${email} as ${f.role}`);
+    closeModal(); await loadData(); renderConsole();
+  });
 }
 
 // ── modal and actions ───────────────────────────────────────────────────────
@@ -347,6 +397,7 @@ document.addEventListener("click", (e) => {
   if (tab) return show(tab.dataset.view);
   const btn = e.target.closest("[data-act]");
   if (btn) return act(btn.dataset.act, btn.dataset.id, btn);
+  if (e.target.id === "btn-invite") return inviteModal();
   if (e.target.id === "btn-new-guest") return guestModal();
   if (e.target.id === "btn-new-room") return roomModal();
   if (e.target.id === "btn-new-booking") return bookingModal(null);

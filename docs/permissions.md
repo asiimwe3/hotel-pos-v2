@@ -20,9 +20,14 @@ and the database refuses it even if you edit the page.
 
 ## The rules that matter most
 
-- **A role is data, not a guess.** It lives on `staff/{uid}`. Signing up, with a
-  password or with Google, can only create that record with `role: "none"` and
-  `active: false`, so nobody can promote themselves. Only the CEO writes a role.
+- **A role is data, not a guess.** It lives on `staff/{uid}`. A self sign-up can
+  only create that record with `role: "none"` and `active: false`, so nobody can
+  promote themselves. Only the CEO writes a role.
+- **Three ways a staff record may be born.** A self sign-up, waiting for a role;
+  the owner's address in the rules, which becomes the CEO; or an invited address
+  that signs in with Google, which takes the role on its invitation and nothing
+  else. The invitation is the authorisation, so it cannot be used to gain a role
+  nobody granted.
 - **Money cannot be destroyed quietly.** A manager may correct a payment, but only
   the CEO may delete one. A till bill charged to a room is stored as `Charged`,
   not `Completed`, so it can never look like cash already received.

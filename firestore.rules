@@ -2,6 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // The owner's own address. Signing in with it creates the first CEO record
+    // by itself, so a new hotel needs no hand-made document in the console.
+    // Change this line and publish the rules again if the owner's email changes.
+    function ownerEmail() { return 'asiimwederick426@gmail.com'; }
+
     function me() {
       return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data;
     }
@@ -14,28 +19,53 @@ service cloud.firestore {
     function manager() { return role() == 'manager' || role() == 'ceo'; }
     function ceo() { return role() == 'ceo'; }
 
-    // Staff records carry the role. Only the CEO edits them.
+    // An invitation is a document named after the invited email address.
+    function invitePath() {
+      return /databases/$(database)/documents/invites/$(request.auth.token.email);
+    }
+    function hasInvite() { return request.auth != null && exists(invitePath()); }
+    function invite() { return get(invitePath()).data; }
+    function myEmail() { return request.auth.token.email.lower(); }
+
+    // Staff records carry the role. Only the CEO edits them, and only three
+    // ways of creating one exist: a self sign-up that waits for a role, the
+    // owner's first sign-in, and an invited address that signs in with Google.
     match /staff/{uid} {
-      // Anyone signed in can read their own record, which is how a brand new
-      // account learns it has no role yet. The full list stays with staff.
       allow read: if request.auth != null && request.auth.uid == uid;
       allow read: if active();
-      // Self sign-up may create its own record, but only in the pending shape:
-      // no role and not active. Only the CEO can turn that into a real role.
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.role == 'none'
-        && request.resource.data.active == false
-        && request.resource.data.user_id == uid;
+        && request.resource.data.user_id == uid
+        && (
+          (request.resource.data.role == 'none' && request.resource.data.active == false)
+          || (myEmail() == ownerEmail()
+              && request.resource.data.role == 'ceo'
+              && request.resource.data.active == true)
+          || (hasInvite()
+              && invite().status == 'pending'
+              && request.auth.token.email_verified == true
+              && request.resource.data.role == invite().role
+              && request.resource.data.active == true)
+        );
       allow write: if ceo();
     }
 
-    // Hotel name and currency. Manager and CEO.
+    // Invitations. The CEO writes them; the invited address may read its own and
+    // mark it accepted; nobody else sees them.
+    match /invites/{email} {
+      allow read: if active();
+      allow read: if request.auth != null && myEmail() == email;
+      allow create, delete: if ceo();
+      allow update: if ceo();
+      allow update: if request.auth != null && myEmail() == email
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.role == resource.data.role;
+    }
+
     match /settings/{doc} {
       allow read: if active();
       allow write: if manager();
     }
 
-    // Front desk work: anyone on staff.
     match /rooms/{id} {
       allow read, create, update: if active();
       allow delete: if ceo();
@@ -57,15 +87,12 @@ service cloud.firestore {
       allow delete: if ceo();
     }
 
-    // Money. The manager records and corrects, but only the CEO deletes a
-    // transaction, which is the rule Derick asked for.
     match /payments/{id} {
       allow read, create: if active();
       allow update: if manager();
       allow delete: if ceo();
     }
 
-    // Prices and menus. Manager and CEO only.
     match /roomTypes/{id} {
       allow read: if active();
       allow write: if manager();
@@ -79,17 +106,12 @@ service cloud.firestore {
       allow write: if manager();
     }
 
-    // The night audit is the day's close: the figures are saved as they stood,
-    // and nobody can edit or delete that record afterwards.
     match /nightAudits/{id} {
       allow read: if active();
       allow create: if manager();
       allow update, delete: if false;
     }
 
-    // The audit trail. Money and rights changes leave a row. Staff may add one,
-    // the people who run the hotel may read them, nobody may change or remove
-    // one, not even the CEO.
     match /auditLog/{id} {
       allow read: if manager();
       allow create: if active();
