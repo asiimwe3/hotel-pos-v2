@@ -168,8 +168,16 @@ function applyRole() {
     $("app").hidden = true;
     if ($("denied")) {
       $("denied").hidden = false;
+      // Say which of the three things is actually wrong. A blank refusal leaves
+      // whoever is setting the hotel up with nothing to check.
+      const who = session && session.user ? session.user.email : "unknown";
+      const uid = session && session.user ? session.user.id : "unknown";
       $("denied-msg").textContent = state.role === "none"
-        ? "This account is waiting for a role. A manager or the CEO gives you one in the staff list, then sign in again."
+        ? (!state.me
+            ? `No staff record for ${who}. Its user id is ${uid}. In Firestore, the staff document's ID must be exactly that user id.`
+            : state.me.active === false
+              ? `The staff record for ${who} exists, but active is not true. Open it and set active to boolean true.`
+              : `The staff record for ${who} has role "${state.me.role}". Set role to ceo, manager or receptionist.`)
         : MODE === "admin" ? `The directors console is for the CEO and directors only. You are signed in as ${label}.`
         : `The manager console is for the manager and the CEO. You are signed in as ${label}.`;
     }
@@ -206,21 +214,26 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   ["signout", "denied-out"].forEach((id) => { const el = $(id); if (el) el.addEventListener("click", signOut); });
 
-  // Google sign-in. boot() decides which console the account may open, and the
-  // denied screen explains a missing role.
-  const googleBtn = $("google-signin");
-  if (googleBtn) googleBtn.addEventListener("click", async () => {
-    $("login-error").textContent = "";
-    if ($("login-note")) $("login-note").textContent = "";
-    googleBtn.disabled = true;
-    try {
-      const user = await signInWithGoogle();
-      if (user) await boot();
-    } catch (err) {
-      $("login-error").textContent = err.message;
-    } finally {
-      googleBtn.disabled = false;
-    }
+  // Google sign-in, from the sign-in card and from the sign-up card. boot()
+  // decides which console the account may open.
+  ["google-signin", "google-signup"].forEach((id) => {
+    const googleBtn = $(id);
+    if (!googleBtn) return;
+    googleBtn.addEventListener("click", async () => {
+      const onSignup = $("signup") && !$("signup").hidden;
+      const errBox = onSignup ? $("signup-error") : $("login-error");
+      if (errBox) errBox.textContent = "";
+      if ($("login-note")) $("login-note").textContent = "";
+      googleBtn.disabled = true;
+      try {
+        const user = await signInWithGoogle();
+        if (user) await boot();
+      } catch (err) {
+        if (errBox) errBox.textContent = err.message;
+      } finally {
+        googleBtn.disabled = false;
+      }
+    });
   });
 
   // Password reset. The email box is the address to send to, so nobody has to
