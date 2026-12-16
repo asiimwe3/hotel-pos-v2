@@ -238,7 +238,14 @@ window.FB = (function () {
         snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
       } catch (err) {
         last = err;
-        if (!/offline|unavailable|network/i.test(String(err && (err.code || err.message)))) throw friendly(err);
+        const text = String((err && (err.code || err.message)) || "");
+        // The rules always allow a person to read their own staff record. If that
+        // is refused, the published rules are not the hotel rules, which is what
+        // a freshly recreated database looks like.
+        if (/permission-denied|insufficient/i.test(text)) {
+          throw new Error("Firestore refused to read your own staff record, so the rules in the Security tab are not the hotel rules yet. Publish firestore.rules, then sign in again.");
+        }
+        if (!/offline|unavailable|network/i.test(text)) throw friendly(err);
         await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
       }
     }
