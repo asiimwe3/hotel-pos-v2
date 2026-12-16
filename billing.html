@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derycode Hotel · Billing</title>
+<link rel="stylesheet" href="assets/css/app.css?v=20261216a">
+<style>
+  body { background:#F7F9FC; }
+  .wrap { max-width: 900px; margin:0 auto; padding:26px 18px 60px; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+  .top a { color:#1769D2; text-decoration:none; font-size:14px; }
+  .card { background:#fff; border:1px solid #e3e9f2; border-radius:14px; padding:20px; margin-bottom:16px; }
+  .pill { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; border:1px solid #e3e9f2; color:#64748B; }
+  .pill.ok { color:#16A36A; border-color:#16A36A; }
+  .pill.bad { color:#c0392b; border-color:#c0392b; }
+  .plans { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  @media (max-width:760px){ .plans{ grid-template-columns:1fr; } }
+  .plan { border:1px solid #e3e9f2; border-radius:12px; padding:16px; }
+  .plan h3 { margin:0 0 6px; font-size:16px; color:#172033; }
+  .plan .price { font-size:18px; color:#1769D2; font-weight:700; margin:6px 0; }
+  .plan ul { margin:8px 0 14px; padding-left:18px; color:#64748B; font-size:13px; }
+  button.primary { background:#1769D2; color:#fff; border:0; border-radius:9px; padding:10px 14px; font:inherit; cursor:pointer; }
+  button.ghost { background:#fff; border:1px solid #e3e9f2; border-radius:9px; padding:9px 13px; font:inherit; cursor:pointer; }
+  .err { color:#c0392b; font-size:13px; }
+  .note { color:#16A36A; font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #eef2f8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><strong style="color:#172033">Billing</strong> <span style="color:#64748B;font-size:13px" id="hotel-name"></span></div>
+    <div><a href="rooms.html">Back to the desk</a></div>
+  </div>
+
+  <section class="card">
+    <h3 style="margin:0 0 8px;font-size:16px;color:#172033">Your licence</h3>
+    <p style="margin:0;color:#64748B;font-size:14px">Status <span class="pill" id="status">…</span> · Plan <strong id="plan-name">…</strong> · Renews <span id="renews">…</span></p>
+    <p class="err" id="err"></p>
+    <p class="note" id="note"></p>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 4px;font-size:16px;color:#172033">Plans</h3>
+    <p style="margin:0 0 14px;color:#64748B;font-size:13px">Prices in Uganda shillings per year. A trial is 14 days and needs no card.</p>
+    <div class="plans" id="plans"></div>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 10px;font-size:16px;color:#172033">Invoices</h3>
+    <div id="invoices"><p style="color:#64748B;font-size:13px">No invoices yet.</p></div>
+  </section>
+</div>
+<script src="assets/js/fb-config.js?v=20261216a"></script>
+<script src="assets/js/fb.js?v=20261216a"></script>
+<script src="assets/js/billing.js?v=20261216a"></script>
+</body>
+</html>

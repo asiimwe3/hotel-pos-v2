@@ -1,0 +1,17 @@
+{
+  "name": "hotel-pos-functions",
+  "description": "Trusted side of the Derycode Hotel SaaS: tenants, claims, invitations, licences",
+  "engines": { "node": "20" },
+  "main": "index.js",
+  "scripts": {
+    "serve": "firebase emulators:start --only functions,firestore,auth",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^4.9.0",
+    "stripe": "^16.12.0"
+  },
+  "private": true
+}

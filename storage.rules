@@ -1,0 +1,21 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function c() { return request.auth.token; }
+    function staffOf(h) { return request.auth != null && c().hotelId == h && c().active == true; }
+    function managerOf(h) { return staffOf(h) && (c().role == 'manager' || c().role == 'owner'); }
+    // Hotel logo: the manager changes it, every staff member sees it.
+    match /hotels/{h}/logo/{file} {
+      allow read: if staffOf(h);
+      allow write: if managerOf(h) && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+    // Guest ID scans: staff upload, managers read.
+    match /hotels/{h}/ids/{file} {
+      allow read: if managerOf(h);
+      allow write: if staffOf(h) && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+    match /hotels/{h}/{allPaths=**} { allow read, write: if false; }
+  }
+}

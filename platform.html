@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derycode Hotel · Platform</title>
+<link rel="stylesheet" href="assets/css/app.css?v=20261216a">
+<style>
+  body { background:#F7F9FC; }
+  .wrap { max-width:1100px; margin:0 auto; padding:26px 18px 60px; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+  .top strong { color:#172033; font-size:18px; }
+  .top a { color:#1769D2; text-decoration:none; font-size:14px; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  @media (max-width:760px){ .kpis{ grid-template-columns:repeat(2,1fr); } }
+  .kpi { background:#fff; border:1px solid #e3e9f2; border-radius:12px; padding:14px; }
+  .kpi span { color:#64748B; font-size:12px; }
+  .kpi strong { display:block; color:#172033; font-size:20px; margin-top:4px; }
+  .card { background:#fff; border:1px solid #e3e9f2; border-radius:14px; padding:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:#64748B; font-weight:600; font-size:12px; padding:8px 6px; border-bottom:1px solid #e3e9f2; }
+  td { padding:9px 6px; border-bottom:1px solid #eef2f8; color:#172033; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid #e3e9f2; color:#64748B; }
+  .pill.active { color:#16A36A; border-color:#16A36A; }
+  .pill.suspended, .pill.cancelled { color:#c0392b; border-color:#c0392b; }
+  .pill.trialing { color:#1769D2; border-color:#1769D2; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid #e3e9f2; background:#fff; padding:6px 10px; font-size:13px; }
+  button.warn { color:#c0392b; border-color:#f3c7c2; }
+  .err { color:#c0392b; font-size:13px; }
+  .note { color:#16A36A; font-size:13px; }
+  .refuse { background:#fff; border:1px solid #e3e9f2; border-radius:14px; padding:26px; text-align:center; color:#64748B; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><strong>Platform</strong> <span style="color:#64748B;font-size:13px">DeryCode · every hotel</span></div>
+    <div><a href="signup.html">New hotel</a> · <a href="rooms.html">Hotel console</a></div>
+  </div>
+
+  <div id="refuse" class="refuse" style="display:none">
+    <p style="margin:0 0 6px"><strong style="color:#172033">Platform staff only</strong></p>
+    <p style="margin:0" id="refuse-msg">Sign in with a platform account to see this screen.</p>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div class="kpis">
+      <div class="kpi"><span>Hotels</span><strong id="k-hotels">0</strong></div>
+      <div class="kpi"><span>Active</span><strong id="k-active">0</strong></div>
+      <div class="kpi"><span>Trialing</span><strong id="k-trialing">0</strong></div>
+      <div class="kpi"><span>Monthly recurring</span><strong id="k-mrr">UGX 0</strong></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <strong style="color:#172033;font-size:15px">Hotels</strong>
+        <div><button id="seed">Seed plans</button> <button id="reload">Refresh</button></div>
+      </div>
+      <div id="rows"><p style="color:#64748B;font-size:13px">Loading…</p></div>
+      <p class="err" id="err"></p>
+      <p class="note" id="note"></p>
+    </div>
+  </div>
+</div>
+<script src="assets/js/fb-config.js?v=20261216a"></script>
+<script src="assets/js/fb.js?v=20261216a"></script>
+<script src="assets/js/platform.js?v=20261216a"></script>
+</body>
+</html>
