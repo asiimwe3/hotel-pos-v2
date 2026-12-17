@@ -4,8 +4,18 @@ let view = (document.querySelector(".tab.active") || {}).dataset ? document.quer
 function show(name) {
   view = name;
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
-  document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== `view-${name}`; });
-  renderConsole();
+  document.querySelectorAll(".view").forEach((v) => {
+    const on = v.id === `view-${name}`;
+    v.hidden = !on;
+    // The attribute alone is not enough once a stylesheet sets a display value,
+    // so the panel is hidden both ways.
+    v.style.display = on ? "" : "none";
+  });
+  try {
+    renderConsole();
+  } catch (err) {
+    console.error("render " + name, err);
+  }
 }
 
 function renderConsole() {
