@@ -188,8 +188,18 @@ function renderDashboard() {
   }
 }
 
-const ROLES = ["none", "receptionist", "manager", "ceo"];
-const ROLE_LABEL = { none: "No role yet", receptionist: "Reception desk", manager: "Manager", ceo: "CEO and directors" };
+// Every role the platform recognises. ceo stays for accounts made before the
+// SaaS split; owner is the hotel's own top role.
+const ROLES = ["none", "owner", "manager", "receptionist", "housekeeping", "accountant", "ceo"];
+const ROLE_LABEL = {
+  none: "No role yet",
+  owner: "Hotel owner",
+  manager: "Manager",
+  receptionist: "Reception desk",
+  housekeeping: "Housekeeping",
+  accountant: "Accounts",
+  ceo: "CEO and directors",
+};
 
 function renderStaff() {
   const rows = state.staff.map((s) => `<tr><td><strong>${esc(s.full_name || s.email)}</strong></td><td>${esc(s.email)}</td>
@@ -197,7 +207,8 @@ function renderStaff() {
       ? `<select class="mini" data-act="set-role" data-id="${s.id}">${ROLES.map((r) => `<option value="${r}"${(s.role || "none") === r ? " selected" : ""}>${esc(ROLE_LABEL[r])}</option>`).join("")}</select>`
       : `<span class="tag">${esc(ROLE_LABEL[s.role] || s.role)}</span>`}</td>
     <td>${s.active ? "Active" : (s.role && s.role !== "none" ? "Suspended" : "Waiting for a role")}</td>
-    <td>${isCeo() ? `<button class="mini ghost" data-act="toggle-staff" data-id="${s.id}" data-active="${s.active}">${s.active ? "Suspend" : "Activate"}</button>` : ""}</td></tr>`);
+    <td>${isCeo() ? `<button class="mini ghost" data-act="toggle-staff" data-id="${s.id}" data-active="${s.active}">${s.active ? "Suspend" : "Activate"}</button>
+      <button class="mini ghost" data-act="remove-staff" data-id="${s.id}" data-email="${esc(s.email || "")}">Remove</button>` : ""}</td></tr>`);
   $("tbl-staff").innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="5" class="empty">No staff yet. Invite somebody and they appear here the moment they sign in.</td></tr>`}</tbody>`;
   renderInvites();
 }
@@ -288,6 +299,14 @@ async function act(name, id, el) {
       const next = el.dataset.active !== "true";
       await api(`staff?id=eq.${id}`, { method: "PATCH", body: { active: next } });
       if (window.BOOKS) BOOKS.logEvent(next ? "Staff activated" : "Staff suspended", id);
+    }
+    if (name === "remove-staff") {
+      const who = el && el.dataset.email ? el.dataset.email : "this person";
+      if (!confirm(`Remove ${who} from this hotel? Their sign-in still exists, but they lose access here.`)) return;
+      await api(`staff?id=eq.${id}`, { method: "DELETE" });
+      if (typeof logEvent === "function") await logEvent("staff-removed", who);
+      await loadData(); renderConsole();
+      return;
     }
     if (name === "set-role") {
       // Giving someone a role is the approval step: they can work straight away.
