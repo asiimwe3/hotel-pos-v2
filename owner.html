@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Derycode Hotel · Owner</title>
 <meta name="theme-color" content="#0d1a29">
-<link rel="stylesheet" href="assets/css/app.css?v=20261217b">
+<link rel="stylesheet" href="assets/css/app.css?v=20261217c">
 </head>
 <body data-mode="admin">
 
@@ -69,6 +69,7 @@
       <button class="tab" data-view="payments">Payments</button>
       <button class="tab" data-view="staff">Staff and rights</button>
       <button class="tab" data-view="pos">Restaurant &amp; bar</button>
+    <button data-view="stock" class="tab">Stock</button>
     <button data-view="settings" class="tab">Settings</button></nav>
     <div class="controls">
       <span class="cross"><a href="rooms.html">Rooms</a> · <a href="restaurant.html">Restaurant</a> · <a href="bar.html">Bar</a> · <a href="manager.html">Manager</a> · <a href="ceo.html">CEO</a></span>
@@ -103,7 +104,11 @@
       <div class="section-head"><h2>Restaurant and bar</h2><div class="row" id="pos-tools"></div></div>
       <div id="pos-body"></div>
     </section>
-<section id="view-settings" class="view" hidden>
+<section id="view-stock" class="view" hidden>
+      <div class="section-head"><h2>Stock and purchasing</h2><p class="sub">Items, suppliers, movements and purchase orders, with the value the hotel is holding.</p></div>
+      <div id="stock-body"></div>
+    </section>
+    <section id="view-settings" class="view" hidden>
       <div class="section-head"><h2>Settings</h2><p class="sub">Hotel profile, money and tax, rooms, outlets, payments, receipts, staff rights and the system.</p></div>
       <div class="settings-shell">
         <div id="settings-nav"></div>
@@ -126,12 +131,13 @@
 
 <div id="print-area"></div>
 
-<script src="assets/js/fb-config.js?v=20261217b"></script>
-<script src="assets/js/fb.js?v=20261217b"></script>
-<script src="assets/js/core.js?v=20261217b"></script>
-<script src="assets/js/books.js?v=20261217b"></script>
-<script src="assets/js/views.js?v=20261217b"></script>
-<script src="assets/js/settings.js?v=20261217b"></script>
-<script src="assets/js/pos.js?v=20261217b"></script>
+<script src="assets/js/fb-config.js?v=20261217c"></script>
+<script src="assets/js/fb.js?v=20261217c"></script>
+<script src="assets/js/core.js?v=20261217c"></script>
+<script src="assets/js/books.js?v=20261217c"></script>
+<script src="assets/js/views.js?v=20261217c"></script>
+<script src="assets/js/settings.js?v=20261217c"></script>
+<script src="assets/js/stock.js?v=20261217c"></script>
+<script src="assets/js/pos.js?v=20261217c"></script>
 </body>
 </html>

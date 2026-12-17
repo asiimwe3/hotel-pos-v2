@@ -19,6 +19,7 @@ function show(name) {
 }
 
 function renderConsole() {
+  if (view === "stock") { if (window.STOCK) STOCK.render(); return; }
   if (view === "settings") { renderSettings(); return; }
   if (MODE === "pos") { if (window.POS) POS.render(); return; }
   if (MODE === "desk" || MODE === "rooms") {

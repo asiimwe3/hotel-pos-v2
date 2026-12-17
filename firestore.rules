@@ -83,6 +83,34 @@ service cloud.firestore {
     // so the invited address never needs read access before it has joined.
     match /hotels/{h}/invites/{id} { allow read, write: if ownerOf(h); }
 
+    // Stock and purchasing. Any member of staff may read stock and record a
+    // movement, because writing off a broken bottle is ordinary work. Changing
+    // the catalogue is for the people who run the hotel, and a movement is a
+    // journal line: written once, never edited or deleted.
+    match /hotels/{h}/stockCategories/{id} {
+      allow read: if staffOf(h);
+      allow write: if managerOf(h);
+    }
+    match /hotels/{h}/suppliers/{id} {
+      allow read: if staffOf(h);
+      allow write: if managerOf(h);
+    }
+    match /hotels/{h}/stockItems/{id} {
+      allow read: if staffOf(h);
+      allow create, update: if staffOf(h);
+      allow delete: if managerOf(h);
+    }
+    match /hotels/{h}/stockMoves/{id} {
+      allow read: if staffOf(h);
+      allow create: if staffOf(h);
+      allow update, delete: if false;
+    }
+    match /hotels/{h}/purchaseOrders/{id} {
+      allow read: if staffOf(h);
+      allow create, update: if staffOf(h);
+      allow delete: if managerOf(h);
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

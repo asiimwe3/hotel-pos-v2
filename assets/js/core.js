@@ -100,7 +100,7 @@ const permitted = (call, fallback) => call.catch((err) => {
 });
 
 async function loadData() {
-  const [rooms, bookings, guests, payments, settings, staff, invites] = await Promise.all([
+  const [rooms, bookings, guests, payments, settings, staff, invites, stockItems, stockCategories, suppliers, stockMoves, purchaseOrders] = await Promise.all([
     permitted(api("rooms?select=id,room_number,status,cleaning_status,notes,room_type_id,room_types(name,base_rate)&order=room_number"), []),
     permitted(apiByTime("bookings?select=id,booking_ref,guest_id,room_id,arrival_date,departure_date,status,rate,deposit,created_at,guests(full_name,phone),rooms(room_number)"), []),
     permitted(apiByTime("guests?select=id,guest_ref,full_name,phone,email,nationality,id_number,created_at"), []),
@@ -108,8 +108,13 @@ async function loadData() {
     permitted(api("settings?select=key,value"), []),
     permitted(api("staff?select=id,user_id,email,full_name,role,active&order=role"), []),
     permitted(api("invites?select=*"), []),
+    permitted(api("stockItems?select=*&order=name"), []),
+    permitted(api("stockCategories?select=*&order=sort_order"), []),
+    permitted(api("suppliers?select=*&order=name"), []),
+    permitted(apiByTime("stockMoves?select=*"), []),
+    permitted(apiByTime("purchaseOrders?select=*"), []),
   ]);
-  Object.assign(state, { rooms: rooms || [], bookings: bookings || [], guests: guests || [], payments: payments || [], staff: staff || [], invites: invites || [], settings: {} });
+  Object.assign(state, { rooms: rooms || [], bookings: bookings || [], guests: guests || [], payments: payments || [], staff: staff || [], invites: invites || [], stockItems: stockItems || [], stockCategories: stockCategories || [], suppliers: suppliers || [], stockMoves: stockMoves || [], purchaseOrders: purchaseOrders || [], settings: {} });
   (settings || []).forEach((r) => { state.settings[r.key] = r.value; });
   state.me = state.staff.find((s) => s.user_id && session.user && s.user_id === session.user.id) || null;
   state.role = state.me && state.me.active ? state.me.role : "none";

@@ -138,7 +138,20 @@
       ],
     },
     {
-      id: "reports", title: "Reports and audit", icon: "7",
+      id: "inventory", title: "Inventory", icon: "7",
+      desc: "How stock is valued, numbered and approved. The stock screen reads all of it.",
+      fields: [
+        { key: "stock_valuation", label: "Stock valuation", type: "select", options: [
+          { value: "cost", label: "Item cost" }, { value: "last", label: "Last purchase cost" }],
+          help: "Item cost uses the cost saved on the item. Last purchase cost uses the newest purchase movement." },
+        { key: "po_prefix", label: "Purchase order prefix", type: "text", placeholder: "PO" },
+        { key: "default_reorder_level", label: "Default reorder level", type: "number", min: 0, help: "Prefilled when a new item is added." },
+        { key: "purchase_approval_over", label: "Owner approval above", type: "number", min: 0,
+          help: "Orders above this total wait for the owner. Zero means no approval limit." },
+      ],
+    },
+    {
+      id: "reports", title: "Reports and audit", icon: "8",
       desc: "When the business day turns over, and what an export looks like.",
       fields: [
         { key: "business_day_close", label: "Business day closes at", type: "time", value: "00:00" },
@@ -148,13 +161,13 @@
       ],
     },
     {
-      id: "permissions", title: "Staff and permissions", icon: "8",
+      id: "permissions", title: "Staff and permissions", icon: "9",
       desc: "What each role may do. The database enforces roles; these permissions drive the screens and the buttons.",
       fields: [],
       permissions: true,
     },
     {
-      id: "system", title: "System", icon: "9",
+      id: "system", title: "System", icon: "10",
       desc: "Version, data export and what this screen can and cannot enforce.",
       fields: [],
       system: true,
