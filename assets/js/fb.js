@@ -187,7 +187,7 @@ window.FB = (function () {
   }
 
   async function writeStaffDoc(user, fields) {
-    await mods.fs.setDoc(mods.fs.doc(db, "staff", user.uid), {
+    await mods.fs.setDoc(mods.fs.doc(db, pathOf("staff"), user.uid), {
       user_id: user.uid,
       email: user.email,
       full_name: (fields.full_name || user.displayName || user.email || "").trim(),
@@ -200,7 +200,7 @@ window.FB = (function () {
   async function readInvite(email) {
     if (!email) return null;
     try {
-      const snap = await mods.fs.getDoc(mods.fs.doc(db, "invites", String(email).toLowerCase()));
+      const snap = await mods.fs.getDoc(mods.fs.doc(db, pathOf("invites"), String(email).toLowerCase()));
       return snap.exists() ? { id: snap.id, ...snap.data() } : null;
     } catch (e) { return null; }
   }
@@ -210,7 +210,7 @@ window.FB = (function () {
   // the role it was invited with; anything else waits for a role. Nobody has to
   // create a document in the Firebase console.
   async function ensureStaff(user) {
-    const snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
+    const snap = await mods.fs.getDoc(mods.fs.doc(db, pathOf("staff"), user.uid));
     if (snap.exists()) return { created: false, role: (snap.data() || {}).role || "none" };
     const email = String(user.email || "").toLowerCase();
     const owner = String(cfg.ownerEmail || "").toLowerCase();
@@ -222,7 +222,7 @@ window.FB = (function () {
     if (invite && invite.status === "pending") {
       await writeStaffDoc(user, { role: invite.role || "receptionist", active: true, full_name: invite.full_name });
       try {
-        await mods.fs.updateDoc(mods.fs.doc(db, "invites", email), {
+        await mods.fs.updateDoc(mods.fs.doc(db, pathOf("invites"), email), {
           status: "accepted", accepted_by: user.uid, accepted_at: new Date().toISOString(),
         });
       } catch (e) { /* the record is what matters, the invite can stay pending */ }
@@ -239,7 +239,7 @@ window.FB = (function () {
   async function pendingStaffDoc(user, fullName) {
     const name = (fullName || "").trim() || (user.displayName || "").trim() || user.email || "";
     try {
-      await mods.fs.setDoc(mods.fs.doc(db, "staff", user.uid), {
+      await mods.fs.setDoc(mods.fs.doc(db, pathOf("staff"), user.uid), {
         user_id: user.uid,
         email: user.email,
         full_name: name,
@@ -329,7 +329,7 @@ window.FB = (function () {
     let snap = null, last = null;
     for (let attempt = 0; attempt < 3 && !snap; attempt++) {
       try {
-        snap = await mods.fs.getDoc(mods.fs.doc(db, "staff", user.uid));
+        snap = await mods.fs.getDoc(mods.fs.doc(db, pathOf("staff"), user.uid));
       } catch (err) {
         last = err;
         const text = String((err && (err.code || err.message)) || "");
