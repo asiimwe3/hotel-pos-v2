@@ -9,11 +9,30 @@
   const nameOf = (p) => (p.guests ? p.guests.full_name : p.bookings ? p.bookings.booking_ref : "");
 
   // ── receipts ───────────────────────────────────────────────────────────────
+  // Everything the hotel filled in under Settings, printed in the order a
+  // receptionist would read it out.
   function hotelHead() {
     const set = S().settings || {};
-    const lines = [set.hotel_address, set.hotel_phone, set.tin ? `${taxLabel()} number ${set.tin}` : ""].filter(Boolean);
-    return `<h1 style="margin:0;font-size:19px;letter-spacing:-.01em">${esc(set.hotel_name || "Derycode Hotel")}</h1>
-      ${lines.map((l) => `<div style="font-size:12px;color:#444">${esc(l)}</div>`).join("")}`;
+    const name = set.trading_name || set.hotel_name || "Derycode Hotel";
+    const place = [set.hotel_address, set.city, set.district, set.country].filter(Boolean).join(", ");
+    const contact = [set.hotel_phone, set.hotel_phone2].filter(Boolean).join(" / ");
+    const lines = [place, contact, set.hotel_email, set.website].filter(Boolean);
+    const taxLine = [set.tin ? `TIN ${set.tin}` : "", set.tax_number ? `${taxLabel()} no. ${set.tax_number}` : ""].filter(Boolean).join("  ");
+    const logo = isOn(set.show_logo) && set.logo_url
+      ? `<img src="${esc(set.logo_url)}" alt="" style="max-height:52px;max-width:180px;display:block;margin:0 auto 8px">`
+      : "";
+    return `${logo}${set.receipt_header ? `<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase">${esc(set.receipt_header)}</div>` : ""}
+      <h1 style="margin:0;font-size:19px;letter-spacing:-.01em">${esc(name)}</h1>
+      ${lines.map((l) => `<div style="font-size:12px;color:#444">${esc(l)}</div>`).join("")}
+      ${taxLine ? `<div style="font-size:11px;color:#444;margin-top:2px">${esc(taxLine)}</div>` : ""}`;
+  }
+  const isOn = (v) => v === true || String(v).toLowerCase() === "true";
+  // 58mm and 80mm till rolls get a narrow page, A4 keeps the normal margin.
+  function paperStyle() {
+    const paper = String(S().settings.paper_size || "80mm");
+    if (paper === "A4") return "";
+    const mm = paper === "58mm" ? 58 : 80;
+    return ` style="max-width:${mm === 58 ? 200 : 300}px;font-size:12px"`;
   }
 
   function moneyRow(label, value, bold) {
@@ -24,13 +43,16 @@
   // A receipt always splits the money the guest handed over, so the tax line is
   // the tax inside that amount, never an invented extra.
   function receiptHTML(p) {
-    const t = splitGross(p.amount);
+    const t = splitGross(p.amount, p);
+    const rateUsed = p && p.tax_rate !== undefined && p.tax_rate !== null && p.tax_rate !== ""
+      ? Number(p.tax_rate)
+      : Number(S().settings.tax_rate || 0);
     const rows = [
       moneyRow("Subtotal", money(t.net)),
-      taxRate() ? moneyRow(`${taxLabel()} ${(taxRate() * 100).toFixed(1).replace(/\.0$/, "")}%`, money(t.tax)) : "",
+      rateUsed ? moneyRow(`${taxLabel()} ${rateUsed.toFixed(1).replace(/\.0$/, "")}%`, money(t.tax)) : "",
       moneyRow("Total paid", money(t.gross), true),
     ].join("");
-    return `<div style="font-family:'Segoe UI',system-ui,sans-serif;color:#111;max-width:360px">
+    return `<div${paperStyle()} style="font-family:'Segoe UI',system-ui,sans-serif;color:#111">
       <div style="text-align:center;border-bottom:1px dashed #999;padding-bottom:10px;margin-bottom:10px">
         ${hotelHead()}
         <div style="margin-top:8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase">${esc(p.status === "Charged" ? "Charge slip" : "Receipt")}</div>
@@ -48,6 +70,7 @@
         Served by ${esc(p.processed_by || "")}<br>
         ${esc(S().settings.receipt_footer || "Thank you for staying with us.")}
       </div>
+      ${S().settings.terms ? `<div style="margin-top:8px;font-size:10px;color:#555">${esc(S().settings.terms)}</div>` : ""}
     </div>`;
   }
 
@@ -57,7 +80,7 @@
       <td style="padding:4px 0">${esc(r.date)}</td>
       <td style="padding:4px 0">${esc(r.what)}</td>
       <td style="padding:4px 0;text-align:right">${esc(money(r.gross))}</td></tr>`).join("");
-    return `<div style="font-family:'Segoe UI',system-ui,sans-serif;color:#111;max-width:420px">
+    return `<div${paperStyle()} style="font-family:'Segoe UI',system-ui,sans-serif;color:#111">
       <div style="text-align:center;border-bottom:1px dashed #999;padding-bottom:10px;margin-bottom:10px">
         ${hotelHead()}
         <div style="margin-top:8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase">Folio ${esc(b.booking_ref)}</div>

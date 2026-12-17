@@ -13,7 +13,18 @@ let session = null;
 const state = { rooms: [], bookings: [], guests: [], payments: [], staff: [], invites: [], settings: {}, role: "none", me: null };
 
 const $ = (id) => document.getElementById(id);
-const money = (n) => `${state.settings.currency || "UGX"} ${Number(n || 0).toLocaleString()}`;
+// Money follows the hotel's own formatting, set in the settings centre.
+const money = (n) => {
+  const st = state.settings || {};
+  const sym = st.currency_symbol || st.currency || "UGX";
+  const dec = Number(st.currency_decimals || 0) === 2 ? 2 : 0;
+  const sep = st.thousands_separator === "." ? "." : st.thousands_separator === " " ? " " : ",";
+  const v = Number(n || 0);
+  const fixed = Math.abs(v).toFixed(dec);
+  const [whole, frac] = fixed.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  return `${v < 0 ? "-" : ""}${sym} ${grouped}${frac ? "." + frac : ""}`;
+};
 const today = () => new Date().toISOString().slice(0, 10);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ref = (p) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -109,23 +120,55 @@ async function loadData() {
 
 // Tax lives in settings, so one hotel's rate can never leak into another's books.
 const taxRate = () => Number(state.settings.tax_rate || 0) / 100;
+const serviceRate = () => Number(state.settings.service_charge || 0) / 100;
+// Totals can be rounded to the nearest hundred or thousand, per settings.
+function roundMoney(v) {
+  const mode = state.settings.rounding || "none";
+  if (mode === "nearest100") return Math.round(v / 100) * 100;
+  if (mode === "nearest1000") return Math.round(v / 1000) * 1000;
+  return v;
+}
+// Which roles may do a thing, from the permission matrix in settings.
+const canDo = (cap) => {
+  const role = state.role === "ceo" ? "owner" : state.role;
+  const raw = state.settings["perm_" + cap];
+  const list = String(raw || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!list.length) return canManage();
+  return list.includes(role);
+};
+// Methods the desk may take, in the order the hotel listed them.
+const paymentMethods = () => String(state.settings.payment_methods || "Cash,MTN Mobile Money,Airtel Money,Bank transfer,Debit card,Credit card")
+  .split(",").map((x) => x.trim()).filter(Boolean);
 const taxInclusive = () => String(state.settings.tax_inclusive).toLowerCase() === "true";
 const taxLabel = () => state.settings.tax_label || "VAT";
 // A quoted charge either has the tax inside it or has the tax added. One
 // function does it, so the rack, the folio, the receipts and the exports agree.
+// A charge is a room rate or a bill, plus the service charge, plus tax. One
+// function does it so the rack, the folio, receipts and exports cannot disagree.
 function splitTax(amount) {
-  const base = Number(amount || 0), r = taxRate();
-  if (!r) return { net: base, tax: 0, gross: base };
-  if (taxInclusive()) { const net = base / (1 + r); return { net, tax: base - net, gross: base }; }
-  const tax = base * r;
-  return { net: base, tax, gross: base + tax };
+  const base = Number(amount || 0), r = taxRate(), svc = serviceRate();
+  const service = base * svc;
+  if (!r) return { net: base, service, tax: 0, gross: roundMoney(base + service) };
+  if (taxInclusive()) {
+    const withService = base + service;
+    const netOfAll = withService / (1 + r);
+    return { net: netOfAll - service, service, tax: withService - netOfAll, gross: roundMoney(withService) };
+  }
+  const tax = (base + service) * r;
+  return { net: base, service, tax, gross: roundMoney(base + service + tax) };
 }
 // The other direction: the tax sitting inside money that was handed over.
-function splitGross(gross) {
-  const g = Number(gross || 0), r = taxRate();
-  if (!r) return { net: g, tax: 0, gross: g };
+// The tax inside money that was handed over. A completed payment carries the
+// rate it was recorded with, so an old receipt never changes when the rate does.
+function splitGross(gross, snapshot) {
+  const g = Number(gross || 0);
+  const snap = snapshot || {};
+  const r = snap.tax_rate !== undefined && snap.tax_rate !== null && snap.tax_rate !== ""
+    ? Number(snap.tax_rate) / 100
+    : taxRate();
+  if (!r) return { net: g, service: 0, tax: 0, gross: g };
   const net = g / (1 + r);
-  return { net, tax: g - net, gross: g };
+  return { net, service: 0, tax: g - net, gross: g };
 }
 const paidFor = (id) => sum(state.payments.filter((p) => p.booking_id === id && p.status === "Completed"), (p) => p.amount);
 // A till bill charged to a room is a charge, not a payment. Keeping the two

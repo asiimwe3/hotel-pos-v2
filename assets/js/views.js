@@ -156,7 +156,7 @@ function renderDashboard() {
       types[k] = types[k] || { id: k, name: r.room_types ? r.room_types.name : "Unassigned", rate: r.room_types ? Number(r.room_types.base_rate) : 0, count: 0 };
       types[k].count++;
     });
-    const editable = canManage();
+    const editable = canManage() && canDo("change_rates");
     $("tbl-rates").innerHTML = `<thead><tr><th>Type</th><th class="num">Rooms</th><th class="num">Rate</th></tr></thead><tbody>${Object.values(types).map((t) => `<tr><td>${esc(t.name)}</td><td class="num">${t.count}</td><td class="num">${editable ? `<input type="number" step="1000" value="${t.rate}" data-rate="${t.id}" style="width:130px;text-align:right">` : money(t.rate)}</td></tr>`).join("")}</tbody>`;
     document.querySelectorAll("input[data-rate]").forEach((el) => {
       el.onchange = async () => {
@@ -213,7 +213,7 @@ const ROLE_LABEL = {
 
 function renderStaff() {
   const rows = state.staff.map((s) => `<tr><td><strong>${esc(s.full_name || s.email)}</strong></td><td>${esc(s.email)}</td>
-    <td>${isCeo()
+    <td>${isCeo() && canDo("manage_staff")
       ? `<select class="mini" data-act="set-role" data-id="${s.id}">${ROLES.map((r) => `<option value="${r}"${(s.role || "none") === r ? " selected" : ""}>${esc(ROLE_LABEL[r])}</option>`).join("")}</select>`
       : `<span class="tag">${esc(ROLE_LABEL[s.role] || s.role)}</span>`}</td>
     <td>${s.active ? "Active" : (s.role && s.role !== "none" ? "Suspended" : "Waiting for a role")}</td>
@@ -344,13 +344,20 @@ function paymentModal(roomId) {
   openModal("Record payment", [
     { name: "booking_id", label: "Booking", type: "select", required: true, options: open.map((b) => ({ value: b.id, label: `${b.booking_ref} · ${b.guests ? b.guests.full_name : ""} · balance ${money(Math.max(0, balanceOf(b)))}` })) },
     { name: "amount", label: "Amount", type: "number", step: "1000", required: true, value: Math.max(0, balanceOf(open[0])) },
-    { name: "method", label: "Method", type: "select", options: ["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => ({ value: m, label: m })) },
+    { name: "method", label: "Method", type: "select", options: paymentMethods().map((m) => ({ value: m, label: m })) },
+    { name: "reference", label: "Reference (mobile money, bank or card)", help: state.settings.require_reference === "true" ? "Required for electronic payments." : "Optional." },
     { name: "kind", label: "Type", type: "select", options: [{ value: "Payment", label: "Payment" }, { value: "Deposit", label: "Deposit" }, { value: "Checkout", label: "Checkout" }] },
   ], async () => {
     const f = fieldValues();
     const b = state.bookings.find((x) => x.id === f.booking_id);
     if (Number(f.amount) <= 0) throw new Error("Enter an amount.");
-    const [p] = await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: b.guest_id, amount: Number(f.amount), method: f.method, kind: f.kind, status: "Completed", processed_by: session.user.email } });
+    const electronic = String(f.method || "") !== "Cash";
+    if (String(state.settings.require_reference) === "true" && electronic && !String(f.reference || "").trim()) {
+      throw new Error("This hotel requires a reference for " + f.method + " payments.");
+    }
+    // The tax and service charge of the moment are stamped on the payment, so a
+    // later change of rate cannot rewrite what this guest was charged.
+    const [p] = await api("payments", { method: "POST", body: { receipt_number: ref(state.settings.receipt_prefix || "RCPT"), booking_id: b.id, guest_id: b.guest_id, amount: Number(f.amount), method: f.method, reference: f.reference || "", kind: f.kind, status: "Completed", processed_by: session.user.email, tax_rate: Number(state.settings.tax_rate || 0), tax_inclusive: taxInclusive(), service_charge: Number(state.settings.service_charge || 0), currency: state.settings.currency || "UGX" } });
     closeModal(); await loadData(); renderConsole();
     if (window.BOOKS && p && p.id) BOOKS.printPayment(p.id);
   });
@@ -364,8 +371,8 @@ function bookingModal(roomId) {
     { name: "arrival_date", label: "Arrival", type: "date", required: true, value: today() },
     { name: "departure_date", label: "Departure", type: "date", required: true, value: new Date(Date.now() + 864e5).toISOString().slice(0, 10) },
     { name: "rate", label: `Rate${taxRate() ? ` (${taxLabel()} ${taxInclusive() ? "included" : "added"})` : ""}`, type: "number", step: "1000", value: 0 },
-    { name: "deposit", label: "Deposit taken now", type: "number", step: "1000", value: 0 },
-    { name: "method", label: "Deposit method", type: "select", options: ["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => ({ value: m, label: m })) },
+    { name: "deposit", label: `Deposit taken now${Number(state.settings.deposit_percent || 0) ? ` (${state.settings.deposit_percent}% of the rate)` : ""}`, type: "number", step: "1000", value: 0 },
+    { name: "method", label: "Deposit method", type: "select", options: paymentMethods().map((m) => ({ value: m, label: m })) },
   ], async () => {
     const f = fieldValues();
     if (!state.guests.length) throw new Error("Add a guest first.");
@@ -379,6 +386,15 @@ function bookingModal(roomId) {
     }
     closeModal(); await loadData(); renderConsole();
   });
+  // Typing the rate fills the deposit from the percentage in settings.
+  const pct = Number(state.settings.deposit_percent || 0);
+  const rateEl = $("f-rate"), depEl = $("f-deposit");
+  if (pct > 0 && rateEl && depEl) {
+    rateEl.addEventListener("input", () => {
+      const r = Number(rateEl.value || 0);
+      if (r > 0) depEl.value = Math.round(r * pct / 100);
+    });
+  }
 }
 
 function guestModal() {
@@ -449,6 +465,8 @@ document.addEventListener("submit", (e) => {
 
 // ── settings (manager and CEO only) ─────────────────────────────────────────
 function renderSettings() {
+  // The full settings centre, when the page has the shell for it.
+  if (window.SETTINGS && $("settings-nav")) return SETTINGS.render();
   const el = $("settings-body");
   if (!el) return;
   const types = state.rooms.filter((r) => r.room_types).reduce((acc, r) => {

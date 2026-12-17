@@ -282,7 +282,7 @@
               <div style="display:grid;gap:8px;margin-top:12px">
                 <select id="pos-method">${["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => `<option>${m}</option>`).join("")}</select>
                 <button class="primary" data-pos="settle" ${lines.length ? "" : "disabled"}>Settle ${M(total)}</button>
-                ${inHouse.length ? `<select id="pos-room">
+                ${inHouse.length && String(state.settings.allow_room_charge || "true") !== "false" ? `<select id="pos-room">
                   <option value="">Charge to room…</option>
                   ${inHouse.map((b) => `<option value="${b.id}">Room ${esc(b.rooms ? b.rooms.room_number : "?")} · ${esc(b.guests ? b.guests.full_name : "Guest")}</option>`).join("")}
                 </select>
