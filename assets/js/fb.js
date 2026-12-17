@@ -162,6 +162,7 @@ window.FB = (function () {
   async function signIn(email, password) {
     try {
       const cred = await mods.authMod.signInWithEmailAndPassword(auth, email, password);
+      await refreshClaims(true);
       await ensureStaff(cred.user);
       await loadRole();
       return cred.user;
@@ -178,6 +179,7 @@ window.FB = (function () {
       const cred = await mods.authMod.createUserWithEmailAndPassword(auth, email, password);
       const name = (fullName || "").trim();
       if (name) { try { await mods.authMod.updateProfile(cred.user, { displayName: name }); } catch (e) { /* cosmetic */ } }
+      await refreshClaims(true);
       await ensureStaff(cred.user);
       await loadRole();
       return cred.user;
@@ -257,7 +259,8 @@ window.FB = (function () {
   // Everything that has to happen once Google hands us a user, whether that came
   // from a popup or from coming back after a full-page redirect.
   async function afterGoogle(user) {
-    await ensureStaff(user);
+    await refreshClaims(true);
+      await ensureStaff(user);
     await loadRole();
     return user;
   }
