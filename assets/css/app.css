@@ -703,3 +703,152 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .settings-shell { flex-direction: column; }
   #settings-nav { position: static; flex: none; width: 100%; }
 }
+
+/* ------------------------------------------------------------ polish layer --
+   One pass over the shared components, so every console reads as the same
+   product. Tokens only, nothing structural, and every selector below already
+   exists in the markup. */
+
+:root {
+  --radius-lg: 18px;
+  --shadow-3: 0 18px 40px rgba(11, 21, 34, .10), 0 2px 6px rgba(11, 21, 34, .06);
+  --hair: 1px solid var(--line);
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fbfcfd 0%, var(--white) 220px);
+}
+
+::selection { background: rgba(184, 134, 59, .22); }
+
+/* the bar at the top of every console */
+.bar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 12px 20px;
+  background: rgba(255, 255, 255, .86);
+  backdrop-filter: saturate(140%) blur(10px);
+  border-bottom: var(--hair);
+}
+.bar .mark, .mark {
+  display: inline-grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 11px;
+  background: var(--navy); color: #fff;
+  font-weight: 800; letter-spacing: .02em; font-size: 13px;
+  box-shadow: var(--shadow-1);
+}
+.bar h1, .bar strong { font-size: 15.5px; letter-spacing: -.01em; }
+.bar .sub, .bar .muted { font-size: 12.5px; }
+
+/* tabs read as one segmented control */
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  border: 0; background: transparent; color: var(--muted);
+  padding: 9px 13px; border-radius: 10px; font-weight: 650; font-size: 13.5px;
+  white-space: nowrap;
+}
+.tab:hover { background: var(--surface); color: var(--ink); }
+.tab.active { background: var(--navy); color: #fff; }
+.tab.active:hover { background: var(--navy-2); }
+
+/* headings and section rhythm */
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 22px 0 12px; }
+.section-head h2 { font-size: 17px; letter-spacing: -.015em; margin: 0; }
+.section-head .sub { margin: 2px 0 0; font-size: 13px; }
+
+/* cards */
+.card, .login-card {
+  border-radius: var(--radius-lg);
+  border: var(--hair);
+  box-shadow: var(--shadow-1);
+  background: var(--white);
+}
+.card:hover { box-shadow: var(--shadow-2); transition: box-shadow .16s ease; }
+
+/* KPI tiles */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi {
+  position: relative; overflow: hidden;
+  padding: 14px 16px 15px;
+  border-radius: var(--radius);
+  border: var(--hair);
+  background: var(--white);
+  box-shadow: var(--shadow-1);
+}
+.kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--gold); opacity: .85; }
+.kpi span { display: block; font-size: 10.5px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.kpi strong { display: block; margin-top: 6px; font-size: 22px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* tables */
+.table-wrap { border: var(--hair); border-radius: var(--radius); overflow: auto; background: var(--white); box-shadow: var(--shadow-1); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface);
+  font-size: 10.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  padding: 10px 14px; text-align: left; border-bottom: var(--hair);
+}
+tbody td { padding: 11px 14px; border-bottom: 1px solid #eef1f5; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: #fafbfc; }
+td.num, th.num, .num { text-align: right; font-variant-numeric: tabular-nums; }
+td strong { font-weight: 700; }
+
+/* chips and status */
+.tag, .pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .01em;
+  background: var(--info-soft); color: var(--info);
+  border: 1px solid rgba(26, 92, 150, .14);
+}
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(15, 122, 90, .16); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); border-color: rgba(173, 43, 31, .16); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(143, 98, 16, .18); }
+
+/* buttons and inputs, one height, one focus ring */
+.primary, .ghost, .mini, .google { border-radius: 11px; font-weight: 700; letter-spacing: .01em; }
+.primary { box-shadow: 0 1px 2px rgba(11, 27, 43, .18); }
+.primary:hover { box-shadow: 0 6px 16px rgba(11, 27, 43, .18); transform: translateY(-1px); }
+.primary:active { transform: translateY(0); }
+.mini { font-size: 12.5px; font-weight: 700; }
+
+input, select, textarea {
+  border-radius: 11px; border: 1px solid var(--line-strong);
+  padding: 10px 12px; min-height: 42px; background: var(--white); color: var(--ink);
+}
+input::placeholder, textarea::placeholder { color: #9aa6b3; }
+input:hover, select:hover, textarea:hover { border-color: #b8c2ce; }
+input:focus, select:focus, textarea:focus { border-color: var(--info); box-shadow: var(--ring); outline: none; }
+
+/* empty states earn their space instead of looking broken */
+.empty {
+  padding: 34px 18px; text-align: center;
+  color: var(--muted); font-size: 13.5px;
+  background: repeating-linear-gradient(135deg, #fcfdfe, #fcfdfe 10px, #f8fafc 10px, #f8fafc 20px);
+  border-radius: var(--radius);
+}
+
+/* settings shell */
+#settings-nav { gap: 3px; padding: 6px; background: var(--white); border: var(--hair); border-radius: var(--radius); box-shadow: var(--shadow-1); }
+#settings-nav .tab { width: 100%; justify-content: flex-start; font-size: 13px; }
+
+/* small screens: the same product, not a squeezed one */
+@media (max-width: 720px) {
+  .bar { padding: 10px 12px; gap: 10px; }
+  .bar .mark { width: 30px; height: 30px; border-radius: 10px; }
+  .kpi strong { font-size: 19px; }
+  thead th, tbody td { padding: 9px 10px; }
+  .section-head { margin: 16px 0 10px; }
+}
+
+@media print {
+  body { background: #fff; }
+  .bar, .tabs, .controls { display: none !important; }
+}
