@@ -402,6 +402,10 @@ window.FB = (function () {
   // A small query-shaped front over Firestore, so the screens keep writing
   // api("bookings?select=...&order=created_at.desc&limit=200") and api("rooms?id=eq.7", {method:"PATCH"}).
   async function api(path, opts = {}) {
+    // A restored session must know its hotel before the first read, otherwise the
+    // path would be the old flat one and the rules would refuse it.
+    if (!claims && auth && auth.currentUser) await refreshClaims();
+
     if (!db) throw new Error("Firebase is not ready yet.");
     const method = (opts.method || "GET").toUpperCase();
     const [table, qs] = String(path).split("?");
