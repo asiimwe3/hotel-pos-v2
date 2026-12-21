@@ -392,7 +392,8 @@ function bookingModal(roomId) {
     // The booking, the deposit and the overlap check happen together in one
     // transaction, so a room can never be sold twice and a deposit can never be
     // taken without the booking it belongs to.
-    await FB.call("createBooking", {
+    if (f.departure_date <= f.arrival_date) throw new Error("The departure must be after the arrival.");
+    await callFn("createBooking", {
       guestId: f.guest_id,
       roomId: f.room_id,
       arrival_date: f.arrival_date,
@@ -400,6 +401,19 @@ function bookingModal(roomId) {
       rate: Number(f.rate || 0),
       deposit,
       method: f.method,
+    }, async () => {
+      // Before the function is deployed: the old two-write path, with the same
+      // overlap check done here so a demo cannot double-book a room either.
+      const clash = state.bookings.find((b) => b.room_id === f.room_id
+        && ["Confirmed", "Checked In"].includes(b.status)
+        && String(b.arrival_date || "").slice(0, 10) < f.departure_date
+        && String(b.departure_date || "").slice(0, 10) > f.arrival_date);
+      if (clash) throw new Error(`That room is already booked ${clash.arrival_date} to ${clash.departure_date} (${clash.booking_ref}).`);
+      const [b] = await api("bookings", { method: "POST", headers: { Prefer: "return=representation" }, body: { booking_ref: ref("BK"), guest_id: f.guest_id, room_id: f.room_id, arrival_date: f.arrival_date, departure_date: f.departure_date, status: "Confirmed", rate: Number(f.rate || 0), deposit, created_at: new Date().toISOString() } });
+      if (deposit > 0) {
+        await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: f.guest_id, amount: deposit, method: f.method, kind: "Deposit", status: "Completed", processed_by: session.user.email, created_at: new Date().toISOString() } });
+      }
+      return { bookingId: b && b.id };
     });
     closeModal(); await loadData(); renderConsole();
   });
@@ -451,7 +465,8 @@ function roomModal() {
     }
     // The room limit belongs to the plan, so the room is created by the function
     // that knows the plan rather than written straight to the database.
-    await FB.call("saveRoom", { room: { room_number: f.room_number.trim(), room_type_id: typeId, status: "Available", cleaning_status: "Ready" } });
+    await callFn("saveRoom", { room: { room_number: f.room_number.trim(), room_type_id: typeId, status: "Available", cleaning_status: "Ready" } },
+      () => api("rooms", { method: "POST", body: { room_number: f.room_number.trim(), room_type_id: typeId, status: "Available", cleaning_status: "Ready", created_at: new Date().toISOString() } }));
     closeModal(); await loadData(); renderConsole();
   });
 }

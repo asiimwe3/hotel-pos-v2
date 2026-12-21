@@ -1,0 +1,182 @@
+/* Derycode Hotel · console shell
+   ------------------------------------------------------------------
+   One layout for every console: a fixed navy rail on the left, a sticky
+   topbar, and a single column of content that never scrolls sideways.
+   This file only adds layout and polish. app.css keeps the components
+   the screens already render, so nothing had to be rewritten. */
+
+:root {
+  --rail: #0b1b2b;
+  --rail-2: #0f2438;
+  --rail-line: rgba(255, 255, 255, .08);
+  --rail-ink: #e8eef6;
+  --rail-muted: #8fa6bf;
+  --shell-bg: #f4f6fa;
+  --card: #ffffff;
+  --line: #e2e8f0;
+  --ink: #16233a;
+  --muted: #5d6b82;
+  --brand: #1769d2;
+  --brand-ink: #ffffff;
+  --ok: #12805c;
+  --ok-bg: #e6f6ef;
+  --warn: #b45309;
+  --warn-bg: #fdf3e3;
+  --bad: #b42318;
+  --bad-bg: #fdeceb;
+  --rail-w: 252px;
+  --top-h: 60px;
+  --radius: 12px;
+  --shadow-sm: 0 1px 2px rgba(16, 32, 55, .06), 0 1px 3px rgba(16, 32, 55, .04);
+  --shadow-md: 0 8px 24px rgba(16, 32, 55, .08);
+}
+
+html, body { background: var(--shell-bg); }
+body.shelled { margin: 0; }
+
+/* the old header becomes the rail; anything left of it becomes the topbar */
+body.shelled #app { display: grid; grid-template-columns: var(--rail-w) 1fr; min-height: 100vh; }
+body.shelled #app[hidden] { display: none; }
+
+.shell-rail {
+  background: linear-gradient(180deg, var(--rail) 0%, var(--rail-2) 100%);
+  color: var(--rail-ink);
+  display: flex; flex-direction: column;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  padding: 18px 14px 22px;
+  gap: 18px;
+}
+.shell-brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 4px; }
+.shell-brand .mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.1); color: #fff; }
+.shell-brand h1 { font-size: 14px; line-height: 1.25; margin: 0; color: #fff; font-weight: 650; letter-spacing: .01em; }
+.shell-brand .sub { margin: 2px 0 0; font-size: 11.5px; color: var(--rail-muted); }
+
+.shell-group { display: flex; flex-direction: column; gap: 4px; }
+.shell-group > .label { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: #6f88a3; padding: 8px 8px 4px; }
+.shell-rail .tab, .shell-rail .rail-link {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: transparent; border: 0; border-radius: 9px;
+  padding: 9px 10px; color: #cfdcea; font: inherit; font-size: 13.5px;
+  text-align: left; cursor: pointer; text-decoration: none;
+  transition: background .15s ease, color .15s ease;
+}
+.shell-rail .tab:hover, .shell-rail .rail-link:hover { background: rgba(255,255,255,.07); color: #fff; }
+.shell-rail .tab.active { background: rgba(23,105,210,.22); color: #fff; box-shadow: inset 2px 0 0 #4d9bff; }
+.shell-rail .tab .dot, .shell-rail .rail-link .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .45; }
+.shell-rail .rail-link.out { color: #9fb4ca; font-size: 13px; }
+
+.shell-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  height: var(--top-h); padding: 0 22px;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 30;
+}
+.shell-top .title { font-size: 15px; font-weight: 650; color: var(--ink); margin: 0; }
+.shell-top .crumbs { font-size: 12px; color: var(--muted); margin: 1px 0 0; }
+.shell-top .right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.shell-main { min-width: 0; display: flex; flex-direction: column; }
+.shell-body { padding: 22px; max-width: 1320px; width: 100%; box-sizing: border-box; }
+.shell-body main, .shell-body > main { display: block; }
+
+/* keep the page's own <main> from adding a second gutter */
+body.shelled main { padding: 0; margin: 0; }
+
+/* ── components ───────────────────────────────────────────────────── */
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--line); background: #fff; color: var(--muted); }
+.pill.live { color: var(--ok); border-color: #bfe6d4; background: var(--ok-bg); }
+.pill.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.kpi, .kpis > div {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; box-shadow: var(--shadow-sm);
+}
+.kpi .label, .kpis > div .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.kpi .value, .kpis > div .value { font-size: 22px; font-weight: 700; color: var(--ink); margin-top: 6px; letter-spacing: -.01em; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 12px; flex-wrap: wrap; }
+.section-head h2 { font-size: 15px; margin: 0; color: var(--ink); font-weight: 650; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+button.primary, .btn-primary {
+  background: var(--brand); color: var(--brand-ink); border: 1px solid var(--brand);
+  border-radius: 9px; padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--shadow-sm); transition: filter .15s ease;
+}
+button.primary:hover { filter: brightness(1.06); }
+button.primary:disabled { opacity: .5; cursor: not-allowed; }
+button.ghost, .btn-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 9px; padding: 9px 13px; font: inherit; font-size: 13.5px; cursor: pointer; }
+button.ghost:hover { border-color: #cbd5e1; background: #fbfcfe; }
+button.mini { border-radius: 7px; padding: 5px 9px; font-size: 12px; }
+
+.table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: auto; }
+.table-wrap table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table-wrap thead th {
+  position: sticky; top: 0; background: #f8fafc; text-align: left; padding: 10px 14px;
+  font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.table-wrap tbody td { padding: 11px 14px; border-bottom: 1px solid #eef2f7; color: var(--ink); vertical-align: middle; }
+.table-wrap tbody tr:hover { background: #fafcff; }
+.table-wrap tbody tr:last-child td { border-bottom: 0; }
+.table-wrap .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap .empty { text-align: center; color: var(--muted); padding: 28px 14px; }
+
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: #eef2f8; color: #3b4a60; }
+.muted { color: var(--muted); }
+
+.rack { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; }
+.rack > * { border-radius: var(--radius); }
+
+/* the till: two columns, menu on the left, bill on the right */
+.pos-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 1080px) { .pos-grid { grid-template-columns: 1fr; } }
+.pos-panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+.pos-panel > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); background: #fbfcfe; }
+.pos-panel > header h3 { margin: 0; font-size: 14px; color: var(--ink); }
+.pos-panel .body { padding: 14px; }
+.bill-total { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.bill-total strong { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+select, input, textarea {
+  font: inherit; font-size: 13.5px; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; background: #fff; width: 100%; box-sizing: border-box;
+}
+select:focus, input:focus, textarea:focus { outline: 2px solid rgba(23,105,210,.25); outline-offset: 1px; border-color: var(--brand); }
+label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+label > input, label > select { margin-top: 5px; }
+
+.modal { position: fixed; inset: 0; background: rgba(12, 22, 36, .55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
+.modal.open, .modal:not([hidden]).show { display: flex; }
+.modal-card { background: #fff; border-radius: 14px; box-shadow: var(--shadow-md); padding: 20px; width: min(560px, 100%); max-height: 88vh; overflow: auto; }
+.modal-card h3 { margin: 0 0 14px; font-size: 16px; color: var(--ink); }
+
+/* login: a calm card on a soft field, not a bare form on white */
+#login, #signup, #denied { background: radial-gradient(1200px 600px at 50% -10%, #e8f0fb 0%, var(--shell-bg) 55%); }
+.login-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); padding: 26px; }
+.login-card .mark { background: var(--rail); color: #fff; }
+
+/* a single line that says the functions are not deployed yet */
+.shell-notice {
+  display: none; align-items: center; gap: 10px;
+  margin: 0 0 16px; padding: 10px 14px; border-radius: 10px;
+  background: var(--warn-bg); border: 1px solid #f3d9ae; color: #7a4a06; font-size: 12.5px;
+}
+.shell-notice.on { display: flex; }
+
+@media (max-width: 900px) {
+  body.shelled #app { grid-template-columns: 1fr; }
+  .shell-rail {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 250px; height: 100vh;
+    transform: translateX(-102%); transition: transform .22s ease; z-index: 70;
+  }
+  body.rail-open .shell-rail { transform: none; box-shadow: var(--shadow-md); }
+  .shell-top { padding: 0 14px; }
+  .shell-body { padding: 14px; }
+  .shell-burger { display: inline-flex !important; }
+}
+.shell-burger { display: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.shell-scrim { position: fixed; inset: 0; background: rgba(10, 20, 34, .4); z-index: 65; display: none; }
+body.rail-open .shell-scrim { display: block; }

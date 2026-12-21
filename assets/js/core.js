@@ -136,6 +136,24 @@ async function loadData() {
   if (window.POS) { try { await POS.load(); } catch (e) { console.error(e); } }
 }
 
+// A console must still work while the newest server functions are on their way
+// to Firebase. callFn() prefers the transactional function and falls back to the
+// older write path only when that function is genuinely not deployed, saying so
+// on screen. A permission or validation error is never swallowed.
+async function callFn(name, data, fallback) {
+  try {
+    return await FB.call(name, data);
+  } catch (err) {
+    const msg = String((err && err.message) || "");
+    const missing = /internal|unavailable|not-?found|not deployed|unknown function|does not exist/i.test(msg);
+    if (missing && typeof fallback === "function") {
+      if (window.SHELL && SHELL.showCompatNotice) SHELL.showCompatNotice();
+      return fallback();
+    }
+    throw err;
+  }
+}
+
 // Tax lives in settings, so one hotel's rate can never leak into another's books.
 const taxRate = () => Number(state.settings.tax_rate || 0) / 100;
 const serviceRate = () => Number(state.settings.service_charge || 0) / 100;

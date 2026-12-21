@@ -269,10 +269,22 @@ window.STOCK = (function () {
       const signed = outgoing ? -Math.abs(amount) : Math.abs(amount);
       // The server applies the movement inside a transaction, so two people
       // counting at once cannot overwrite each other.
-      await FB.call("moveStock", {
+      await callFn("moveStock", {
         itemId: item.id, kind: f.kind, qty: signed,
         unit_cost: f.kind === "Purchase" ? Number(f.unit_cost || 0) : 0,
         note: f.note || "",
+      }, async () => {
+        const next = Number(item.qty || 0) + signed;
+        if (next < 0) throw new Error(`${item.name} only has ${item.qty} ${item.unit || ""} in stock.`);
+        const patch = { qty: next };
+        if (f.kind === "Purchase" && Number(f.unit_cost) > 0) patch.unit_cost = Number(f.unit_cost);
+        await api(`stockItems?id=eq.${item.id}`, { method: "PATCH", body: patch });
+        await api("stockMoves", { method: "POST", body: {
+          item_id: item.id, kind: f.kind, qty: signed,
+          unit_cost: f.kind === "Purchase" ? Number(f.unit_cost || 0) : 0,
+          note: f.note || "", by: by(), created_at: new Date().toISOString(),
+        } });
+        return { itemId: item.id };
       });
       trail("Stock movement", `${f.kind} ${Math.abs(signed)} ${item.unit || ""} of ${item.name}`);
       closeModal(); await reload();
@@ -339,7 +351,23 @@ window.STOCK = (function () {
     // The status guard and the stock increase happen in one transaction, so a
     // double click or a second device cannot book the same delivery twice.
     try {
-      await FB.call("receivePurchaseOrder", { poId: id });
+      await callFn("receivePurchaseOrder", { poId: id }, async () => {
+        const stamp = new Date().toISOString();
+        for (const line of o.lines || []) {
+          const item = items().find((i) => i.id === line.item_id);
+          if (!item) continue;
+          await api(`stockItems?id=eq.${item.id}`, { method: "PATCH", body: {
+            qty: Number(item.qty || 0) + Number(line.qty || 0),
+            unit_cost: Number(line.unit_cost || 0) || Number(item.unit_cost || 0),
+          } });
+          await api("stockMoves", { method: "POST", body: {
+            item_id: item.id, kind: "Purchase", qty: Number(line.qty || 0),
+            unit_cost: Number(line.unit_cost || 0), note: o.po_number, by: by(), created_at: stamp,
+          } });
+        }
+        await api(`purchaseOrders?id=eq.${id}`, { method: "PATCH", body: { status: "Received", received_by: by(), received_at: stamp } });
+        return { poId: id };
+      });
       trail("Purchase order received", `${o.po_number}, ${(o.lines || []).length} lines added to stock`);
     } catch (err) { alert(err.message); }
     await reload();

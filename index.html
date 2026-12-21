@@ -2,32 +2,157 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Derycode Hotel</title>
-<link rel="stylesheet" href="assets/css/app.css">
+<title>Derycode Hotel · one system for the whole hotel</title>
+<link rel="stylesheet" href="assets/css/app.css?v=20261221b">
+<link rel="stylesheet" href="assets/css/shell.css?v=20261221b">
+<style>
+  body { background: #f4f6fa; margin: 0; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 60px; }
+  .hero { background: linear-gradient(135deg, #0b1b2b 0%, #123152 60%, #17406b 100%); color: #fff; padding: 54px 0 46px; }
+  .hero .wrap { padding-bottom: 0; }
+  .hero .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9fc4ea; }
+  .hero h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.1; margin: 14px 0 12px; letter-spacing: -.02em; }
+  .hero p.lead { font-size: 16px; line-height: 1.6; color: #cfdcea; max-width: 620px; margin: 0 0 24px; }
+  .hero .cta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .hero .cta a { text-decoration: none; }
+  .hero .cta .primary { padding: 11px 18px; font-size: 14px; }
+  .hero .cta .ghost { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.25); padding: 11px 18px; font-size: 14px; text-decoration: none; display: inline-block; border-radius: 9px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 34px; }
+  .stat { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 14px 16px; }
+  .stat .v { font-size: 22px; font-weight: 700; }
+  .stat .k { font-size: 12px; color: #9fb4ca; margin-top: 2px; }
+  h2.section { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: #5d6b82; margin: 38px 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(16,32,55,.06); text-decoration: none; color: inherit; display: block; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(16,32,55,.1); border-color: #c9d8ea; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; color: #16233a; }
+  .card p { margin: 0; font-size: 13px; line-height: 1.55; color: #5d6b82; }
+  .card .badge { display: inline-block; font-size: 11px; color: #1769d2; background: #eaf2fd; border-radius: 999px; padding: 2px 9px; margin-bottom: 8px; }
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .plan { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; }
+  .plan.best { border-color: #1769d2; box-shadow: 0 10px 26px rgba(23,105,210,.12); }
+  .plan h3 { margin: 0 0 2px; font-size: 16px; color: #16233a; }
+  .plan .for { font-size: 12.5px; color: #5d6b82; margin: 0 0 14px; }
+  .plan .price { font-size: 26px; font-weight: 700; color: #16233a; letter-spacing: -.02em; }
+  .plan .price span { font-size: 12px; font-weight: 500; color: #5d6b82; }
+  .plan .alt { font-size: 12.5px; color: #5d6b82; margin: 6px 0 14px; }
+  .plan ul { margin: 0; padding-left: 18px; font-size: 13px; color: #3b4a60; line-height: 1.7; }
+  .plan .buy { display: block; text-align: center; margin-top: 16px; }
+  table.prices { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; font-size: 13.5px; }
+  table.prices th, table.prices td { padding: 11px 14px; border-bottom: 1px solid #eef2f7; text-align: left; }
+  table.prices thead th { background: #f8fafc; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #5d6b82; }
+  table.prices td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid #e2e8f0; font-size: 12.5px; color: #5d6b82; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  footer a { color: #1769d2; text-decoration: none; }
+</style>
 </head>
 <body>
-<div class="login">
-  <div class="login-card" style="max-width:620px">
-    <div class="mark">DH</div>
-    <h1>Derycode Hotel</h1>
-    <p class="sub">One hotel or many: rooms, front desk, restaurant and bar tills, management and directors, each hotel sealed off from the next.</p>
-    <div class="landing-links">
-      <a href="signup.html"><strong>Open a hotel</strong><span>Create an account and a hotel in one step</span></a>
-      <a href="rooms.html"><strong>Front desk</strong><span>Room board, arrivals, check in and out</span></a>
-      <a href="restaurant.html"><strong>Restaurant till</strong><span>Menu, open bills, charge to a room</span></a>
-      <a href="bar.html"><strong>Bar till</strong><span>The same till, pinned to the bar menu</span></a>
-      <a href="manager.html"><strong>Manager</strong><span>Revenue, occupancy, night audit</span></a>
-      <a href="owner.html"><strong>Owner</strong><span>Settings, staff and roles</span></a>
-      <a href="billing.html"><strong>Billing</strong><span>Plan, licence and invoices</span></a>
-      <a href="platform.html"><strong>Platform</strong><span>Every hotel, licences and plans</span></a>
+
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Derycode Hotel · point of sale and hotel management</span>
+    <h1>One system for the front desk,<br>the kitchen and the books.</h1>
+    <p class="lead">Rooms and bookings, restaurant and bar tills, housekeeping, stock and purchasing, night audit and directors' reports. Each hotel sealed off from the next, with an audit trail that cannot be edited.</p>
+    <div class="cta">
+      <a href="signup.html" class="primary">Open a hotel</a>
+      <a href="rooms.html" class="ghost">Sign in to a console</a>
+      <a href="billing.html" class="ghost">Plans and billing</a>
     </div>
-    <p style="color:#64748B;font-size:12px;margin-top:16px;text-align:center">
-      <a href="terms.html" style="color:#1769D2">Terms and conditions</a> ·
-      <a href="privacy.html" style="color:#1769D2">Privacy policy</a>
-    </p>
+    <div class="stats">
+      <div class="stat"><div class="v">6</div><div class="k">consoles, one database</div></div>
+      <div class="stat"><div class="v">14 days</div><div class="k">free trial, no card</div></div>
+      <div class="stat"><div class="v">100%</div><div class="k">of changes audited</div></div>
+      <div class="stat"><div class="v">UGX</div><div class="k">priced for Ugandan hotels</div></div>
+    </div>
   </div>
+</section>
+
+<div class="wrap">
+
+  <h2 class="section">The consoles</h2>
+  <div class="grid">
+    <a class="card" href="rooms.html">
+      <span class="badge">Front office</span>
+      <h3>Front desk</h3>
+      <p>The room rack by state, arrivals and departures, check in and out, guest records and the folio with its balance.</p>
+    </a>
+    <a class="card" href="restaurant.html">
+      <span class="badge">Outlets</span>
+      <h3>Restaurant till</h3>
+      <p>Menu by category, open bills per table, tax and service charge on every bill, and charge to a room in one tap.</p>
+    </a>
+    <a class="card" href="bar.html">
+      <span class="badge">Outlets</span>
+      <h3>Bar till</h3>
+      <p>The same till pinned to the bar menu, with its own takings separated in the reports.</p>
+    </a>
+    <a class="card" href="manager.html">
+      <span class="badge">Management</span>
+      <h3>Manager</h3>
+      <p>Revenue and occupancy, the night audit that closes a day, stock and purchasing, and CSV exports for the accountant.</p>
+    </a>
+    <a class="card" href="owner.html">
+      <span class="badge">Administration</span>
+      <h3>Owner</h3>
+      <p>Settings that drive the whole system: tax, service charge, rounding, receipts, staff, roles and the time zone.</p>
+    </a>
+    <a class="card" href="directors.html">
+      <span class="badge">Administration</span>
+      <h3>Directors</h3>
+      <p>Read-only oversight of takings, balances and the audit trail, without the ability to change a number.</p>
+    </a>
+  </div>
+
+  <h2 class="section">Plans</h2>
+  <div class="plans">
+    <div class="plan">
+      <h3>Starter</h3>
+      <p class="for">Up to 15 rooms, 5 staff, 1 outlet</p>
+      <div class="price">UGX 200,000 <span>/ year</span></div>
+      <div class="alt">or UGX 20,000 a month · licence UGX 1,000,000 once</div>
+      <ul>
+        <li>Front desk, restaurant and bar</li>
+        <li>Night audit and CSV exports</li>
+        <li>Two devices per outlet</li>
+        <li>14-day trial</li>
+      </ul>
+      <a class="primary buy" href="signup.html">Start with Starter</a>
+    </div>
+    <div class="plan best">
+      <h3>Growth</h3>
+      <p class="for">Up to 40 rooms, 15 staff, 2 outlets</p>
+      <div class="price">UGX 500,000 <span>/ year</span></div>
+      <div class="alt">or UGX 50,000 a month · licence UGX 2,000,000 once</div>
+      <ul>
+        <li>Everything in Starter</li>
+        <li>Restaurant and bar as separate outlets</li>
+        <li>Stock, purchasing and suppliers</li>
+        <li>Directors' oversight console</li>
+      </ul>
+      <a class="primary buy" href="signup.html">Start with Growth</a>
+    </div>
+  </div>
+
+  <h2 class="section">Three ways to buy</h2>
+  <table class="prices">
+    <thead><tr><th>Plan</th><th class="num">Licence, once</th><th class="num">Monthly</th><th class="num">Yearly</th><th>Limits</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Starter</strong></td><td class="num">1,000,000</td><td class="num">20,000</td><td class="num">200,000</td><td>15 rooms · 5 seats · 1 outlet</td></tr>
+      <tr><td><strong>Growth</strong></td><td class="num">2,000,000</td><td class="num">50,000</td><td class="num">500,000</td><td>40 rooms · 15 seats · 2 outlets</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:12.5px;color:#5d6b82;margin-top:10px">All amounts in Uganda shillings. A licence is paid once and never expires. Subscriptions renew automatically, with 7 days of grace before an account becomes read-only.</p>
+
+  <footer>
+    <div>DeryCode Technology · Kyenjojo, Uganda · 0782 460 683</div>
+    <div>
+      <a href="terms.html">Terms and conditions</a> ·
+      <a href="privacy.html">Privacy policy</a> ·
+      <a href="PRICING.md">Pricing notes</a>
+    </div>
+  </footer>
 </div>
+
 </body>
 </html>

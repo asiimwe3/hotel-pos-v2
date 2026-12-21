@@ -111,7 +111,29 @@
     if (!confirm(`Take ${M(t.gross)} for ${tab.tab_ref || "this bill"}?` + (t.tax ? ` Includes ${M(t.tax)} tax.` : ""))) return;
     // One call: the payment, the closed bill and any stock the menu consumes are
     // written together, so a dropped connection can never leave a paid bill open.
-    const printed = await FB.call("settleTab", { tabId: tab.id, method });
+    // The fallback keeps a demo working before the functions are deployed; it
+    // still records the tax, it just cannot promise the same atomicity.
+    const printed = await callFn("settleTab", { tabId: tab.id, method }, async () => {
+      const pay = tabTotals(tab.id);
+      const [row] = await api("payments", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: {
+          receipt_number: (typeof ref === "function" ? ref(tab.outlet === "bar" ? "BAR" : "REST") : String(Date.now())),
+          guest_id: tab.guest_id || null,
+          amount: pay.gross, net: pay.net, service: pay.service, tax: pay.tax,
+          tax_rate: Number(state.settings.tax_rate || 0),
+          method,
+          kind: tab.outlet === "bar" ? "Bar" : "Restaurant",
+          status: "Completed",
+          processed_by: (session && session.user ? session.user.email : null),
+          tab_id: tab.id,
+          created_at: new Date().toISOString(),
+        },
+      });
+      await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Closed", closed_at: new Date().toISOString(), subtotal: pay.net, service: pay.service, tax: pay.tax, total: pay.gross } });
+      return { paymentId: row && row.id, amount: pay.gross };
+    });
     s.sel.tab = null;
     await load();
     if (typeof loadData === "function") { try { await loadData(); } catch (e) { /* the till still works */ } }
@@ -132,7 +154,27 @@
     if (!confirm(`Charge ${M(t.gross)} to room ${b.rooms ? b.rooms.room_number : ""}?`)) return;
     // Charged, not Completed: the bill sits on the guest's folio as money owed
     // until the desk takes payment for it. Written in the same transaction.
-    await FB.call("settleTab", { tabId: tab.id, bookingId: b.id });
+    await callFn("settleTab", { tabId: tab.id, bookingId: b.id }, async () => {
+      const pay = tabTotals(tab.id);
+      await api("payments", {
+        method: "POST",
+        body: {
+          receipt_number: (typeof ref === "function" ? ref(tab.outlet === "bar" ? "BAR" : "REST") : String(Date.now())),
+          booking_id: b.id,
+          guest_id: b.guest_id || null,
+          amount: pay.gross, net: pay.net, service: pay.service, tax: pay.tax,
+          tax_rate: Number(state.settings.tax_rate || 0),
+          method: "Room charge",
+          kind: tab.outlet === "bar" ? "Bar" : "Restaurant",
+          status: "Charged",
+          processed_by: (session && session.user ? session.user.email : null),
+          tab_id: tab.id,
+          created_at: new Date().toISOString(),
+        },
+      });
+      await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Closed", closed_at: new Date().toISOString(), subtotal: pay.net, service: pay.service, tax: pay.tax, total: pay.gross } });
+      return { chargedToRoom: true };
+    });
     s.sel.tab = null;
     await load();
     if (typeof loadData === "function") { try { await loadData(); } catch (e) { /* the till still works */ } }
