@@ -1,6 +1,6 @@
 # Derycode Hotel POS · privacy notice (draft)
 
-Draft for a lawyer to review. It describes what the software actually stores.
+The version customers see in the app is [privacy.html](privacy.html). Draft for a lawyer to review. It describes what the software actually stores.
 
 ## Who holds the data
 

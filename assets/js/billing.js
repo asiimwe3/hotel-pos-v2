@@ -5,6 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const APP = "hotel-billing";
   const fmt = (n) => "UGX " + Number(n || 0).toLocaleString();
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   async function load() {
     await FB.init(APP);
@@ -38,20 +39,33 @@
   function renderPlans(plans, current) {
     const box = $("plans");
     if (!plans.length) { box.innerHTML = '<p style="color:#64748B;font-size:13px">The plan catalogue is empty. Ask DeryCode to seed the plans.</p>'; return; }
+    // Each plan can be bought three ways. The yearly figure is the one most
+    // hotels take, so it leads; the licence sits beside it for buyers who
+    // would rather own the version than rent it.
     box.innerHTML = plans.map((p) => `
       <div class="plan">
-        <h3>${p.name}</h3>
-        <div class="price">${fmt(p.priceUGX)} <span style="font-size:12px;color:#64748B">/ year</span></div>
+        <h3>${esc(p.name)}${p.id === current ? ' <span class="pill ok" style="font-size:11px">current</span>' : ""}</h3>
+        <div class="price">${fmt(p.yearlyUGX != null ? p.yearlyUGX : p.priceUGX)} <span style="font-size:12px;color:#64748B">/ year</span></div>
+        <div class="sub-price">or ${fmt(p.monthlyUGX)} a month</div>
         <ul><li>${p.rooms} rooms</li><li>${p.seats} staff seats</li><li>${p.outlets} outlets</li></ul>
-        <button class="primary" data-plan="${p.id}">${p.id === current ? "Renew this plan" : "Switch to " + p.name}</button>
+        <div class="buy-row">
+          <button class="primary" data-plan="${p.id}" data-cycle="yearly">Pay yearly</button>
+          <button class="ghost" data-plan="${p.id}" data-cycle="monthly">Monthly</button>
+        </div>
+        <div class="licence-row">
+          <span>Or buy the licence once: <strong>${fmt(p.licenceUGX)}</strong></span>
+          <button class="ghost" data-plan="${p.id}" data-cycle="licence">Buy licence</button>
+        </div>
       </div>`).join("");
-    box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => checkout(b.dataset.plan)));
+    box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => checkout(b.dataset.plan, b.dataset.cycle)));
   }
 
-  async function checkout(planId) {
+  async function checkout(planId, cycle) {
     $("err").textContent = ""; $("note").textContent = "";
+    const label = cycle === "licence" ? "a one-off licence" : cycle === "monthly" ? "a monthly subscription" : "a yearly subscription";
+    if (!confirm(`Continue to pay for ${label}?`)) return;
     try {
-      const res = await FB.call("createCheckout", { planId, origin: location.origin });
+      const res = await FB.call("createCheckout", { planId, cycle, origin: location.origin });
       if (res && res.url) window.location.href = res.url;
     } catch (err) { $("err").textContent = err.message; }
   }

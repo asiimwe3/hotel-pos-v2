@@ -3,6 +3,9 @@
 Draft for a lawyer to review before it is used with a customer. Plain English,
 no invented promises.
 
+The version customers actually see in the app is [terms.html](terms.html). This
+document is the supplier-side draft behind it. Prices are in [PRICING.md](PRICING.md).
+
 ## 1. What is supplied
 
 Derycode Technologies supplies the Derycode Hotel POS software, configured for
@@ -11,8 +14,12 @@ data and of the Google account that holds the project.
 
 ## 2. Licence
 
-- Once-off purchase: a perpetual licence to use the software at that one hotel.
-- Subscription: a licence for as long as the subscription is paid.
+- Licence, paid once (UGX 1,000,000 Starter, UGX 2,000,000 Growth): a perpetual
+  licence to use that version of the software at that one hotel.
+- Monthly (UGX 20,000 or UGX 50,000): a licence for as long as the subscription
+  is paid.
+- Yearly (UGX 200,000 or UGX 500,000): the same licence, twelve months paid up
+  front, renewing on the anniversary.
 
 Neither option allows resale, sublicensing, or running the software for another
 hotel without a further licence.
@@ -39,9 +46,10 @@ active, its billing in good standing, and its staff accounts accurate.
 
 ## 6. Payment
 
-As set out in PRICING.md: 50% on signing, 50% on go-live, renewals on the
-anniversary. Late renewal may suspend access, since the software runs on the
-hotel's project only while it is configured and supported.
+As set out in PRICING.md. A licence is due in full before go-live. Monthly and
+yearly subscriptions renew automatically; a failed renewal keeps the account
+working for 7 days of grace, then it becomes read-only until payment is settled.
+A licence already paid for is never repriced.
 
 ## 7. Limits
 

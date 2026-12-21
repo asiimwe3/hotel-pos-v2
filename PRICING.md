@@ -1,21 +1,32 @@
 # Derycode Hotel POS (web) · pricing
 
-All prices are in Uganda shillings (UGX). One hotel per installation: the hotel
-gets its own Firebase project, its own web address and its own database, so no
-other hotel can ever see its books.
+All prices are in Uganda shillings (UGX). Every hotel gets its own Firebase
+project, its own web address and its own database, so no other hotel can ever
+see its books.
 
-| Option | Price | Installation |
-| --- | ---: | --- |
-| Once-off purchase | UGX 4,500,000 | Included |
-| Yearly subscription | UGX 1,000,000 per year | UGX 1,500,000 one-time installation fee |
+Every plan can be bought in one of three ways: a licence paid once, a monthly
+subscription, or a yearly subscription.
 
-Yearly subscription: the first year totals UGX 2,500,000 including installation.
-Renewals are UGX 1,000,000 per year. The same two options are offered for the
-Windows desktop app, so a hotel can pick either without renegotiating.
+| Plan | Licence (paid once) | Monthly | Yearly | Limits |
+| --- | ---: | ---: | ---: | --- |
+| Starter | UGX 1,000,000 | UGX 20,000 | UGX 200,000 | 15 rooms, 5 staff seats, 1 outlet |
+| Growth | UGX 2,000,000 | UGX 50,000 | UGX 500,000 | 40 rooms, 15 staff seats, 2 outlets |
+
+## What the three ways mean
+
+- **Licence.** Paid once. The hotel owns that version and may keep using it
+  indefinitely on the plan limits above. No renewal, no expiry.
+- **Monthly.** Billed every month until cancelled. Access runs to the end of the
+  paid month.
+- **Yearly.** Twelve months paid up front, which is cheaper than twelve monthly
+  payments. Renews on the anniversary unless cancelled before it.
+
+A new hotel gets 14 days free before choosing any of the three.
 
 ## What the price includes
 
-- The consoles: front desk, restaurant till, bar till, manager, directors.
+- The consoles: front desk, restaurant till, bar till, housekeeping, manager and
+  directors.
 - Setup on the hotel's own Firebase project, staff accounts and roles, room
   types and rates, menu, tax settings.
 - Receipts and folios printed from the browser, the night audit, CSV exports for
@@ -26,11 +37,15 @@ Windows desktop app, so a hotel can pick either without renegotiating.
 ## What is not included, and is honest about it
 
 - No offline mode yet: the tills need an internet connection.
-- No licence lock: enforcement is by agreement, not by the software.
+- Licence enforcement is by agreement and by plan limits, not by a hard lock.
 - Internet, devices, printers and the Firebase project's own usage costs are the
   hotel's, not Derycode's.
 
 ## Payment
 
-50% on signing, 50% on the day the hotel's data is live and staff are trained.
-Subscription renewals are due on the anniversary of going live.
+Card and mobile money are handled by our payment provider; card details never
+reach Derycode. Subscriptions renew automatically. A failed renewal keeps the
+account working for 7 days of grace, then it becomes read-only until payment is
+settled, with data still visible and exportable.
+
+Full terms: [terms.html](terms.html) · Privacy: [privacy.html](privacy.html)

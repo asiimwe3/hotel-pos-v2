@@ -5,7 +5,7 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
-const { PLANS, DEFAULT_PLAN, GRACE_DAYS } = require("./lib/plans");
+const { PLANS, DEFAULT_PLAN, GRACE_DAYS, CYCLES, priceFor } = require("./lib/plans");
 const { setClaims, refreshHotelUsers, claimShape } = require("./lib/claims");
 
 admin.initializeApp();
@@ -191,17 +191,27 @@ exports.createCheckout = callable(async (data, context) => {
     throw new functions.https.HttpsError("permission-denied", "Only the owner can pay for the hotel.");
   }
   const planId = PLANS[data.planId] ? data.planId : DEFAULT_PLAN;
+  const cycle = CYCLES.includes(data.cycle) ? data.cycle : "yearly";
+  // A licence is bought once and owned; monthly and yearly are subscriptions.
+  const oneOff = cycle === "licence";
+  const priceKey = `STRIPE_PRICE_${planId.toUpperCase()}_${cycle.toUpperCase()}`;
+  // Older installs only had STRIPE_PRICE_<PLAN>, which was the yearly price.
+  const price = process.env[priceKey] || (cycle === "yearly" ? process.env[`STRIPE_PRICE_${planId.toUpperCase()}`] : null);
+  if (!price) {
+    throw new functions.https.HttpsError("failed-precondition", `No price is configured for ${planId} ${cycle}.`);
+  }
   const stripe = stripeClient();
+  const metadata = { hotelId, planId, cycle, amountUGX: String(priceFor(planId, cycle) || "") };
   const session = await stripe.checkout.sessions.create({
-    mode: "subscription",
+    mode: oneOff ? "payment" : "subscription",
     customer_email: context.auth.token.email || undefined,
-    line_items: [{ price: process.env[`STRIPE_PRICE_${planId.toUpperCase()}`], quantity: 1 }],
+    line_items: [{ price, quantity: 1 }],
     success_url: `${data.origin}/billing.html?paid=1`,
     cancel_url: `${data.origin}/billing.html?cancelled=1`,
-    metadata: { hotelId, planId },
-    subscription_data: { metadata: { hotelId, planId } },
+    metadata,
+    ...(oneOff ? {} : { subscription_data: { metadata } }),
   });
-  return { url: session.url };
+  return { url: session.url, cycle, amount: priceFor(planId, cycle) };
 });
 
 exports.stripeWebhook = functions.region(REGION).https.onRequest(async (req, res) => {
@@ -226,13 +236,27 @@ exports.stripeWebhook = functions.region(REGION).https.onRequest(async (req, res
   if (hotelId && status) {
     const subRef = db.doc(`hotels/${hotelId}/subscriptions/current`);
     const periodEnd = obj.current_period_end ? new Date(obj.current_period_end * 1000).toISOString() : null;
+    const cycle = (obj.metadata && obj.metadata.cycle) || "yearly";
+    const bought = cycle === "licence";
     await subRef.set({
       status, provider: "stripe", providerRef: obj.id,
       planId: (obj.metadata && obj.metadata.planId) || undefined,
-      currentPeriodEnd: periodEnd || undefined,
+      cycle,
+      // A licence never expires, so it carries no period end.
+      currentPeriodEnd: bought ? null : (periodEnd || undefined),
+      licence: bought ? true : undefined,
+      amountUGX: Number((obj.metadata && obj.metadata.amountUGX) || 0) || undefined,
       updatedAt: new Date().toISOString(),
     }, { merge: true });
     await db.doc(`hotels/${hotelId}`).set({ status }, { merge: true });
+    if (event.type === "checkout.session.completed" && bought) {
+      await db.collection(`hotels/${hotelId}/invoices`).add({
+        amount: Number((obj.metadata && obj.metadata.amountUGX) || 0) || (obj.amount_total || 0) / 100,
+        currency: String(obj.currency || "ugx").toUpperCase(),
+        period: null, status: "paid", kind: "licence", provider: "stripe", providerRef: obj.id,
+        receiptUrl: null, createdAt: new Date().toISOString(),
+      });
+    }
     if (event.type === "invoice.paid") {
       await db.collection(`hotels/${hotelId}/invoices`).add({
         amount: (obj.amount_paid || 0) / 100, currency: String(obj.currency || "").toUpperCase(),
