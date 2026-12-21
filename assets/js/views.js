@@ -1,5 +1,6 @@
 // Derycode Hotel v2 — screens for the three consoles.
-let view = (document.querySelector(".tab.active") || {}).dataset ? document.querySelector(".tab.active").dataset.view : "desk";
+const firstTab = document.querySelector(".tab.active") || document.querySelector(".tab");
+let view = firstTab && firstTab.dataset && firstTab.dataset.view ? firstTab.dataset.view : "desk";
 
 function show(name) {
   view = name;

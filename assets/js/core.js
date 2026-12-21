@@ -321,7 +321,8 @@ async function boot() {
     paintTenant();
     if (!applyRole()) return;
     $("app").hidden = false;
-    if (window.renderConsole) renderConsole();
+    if (window.show && typeof view !== "undefined") show(view);
+    else if (window.renderConsole) renderConsole();
   } catch (err) {
     $("app").hidden = true; $("login").hidden = false;
     if ($("login-error")) $("login-error").textContent = err.message;
