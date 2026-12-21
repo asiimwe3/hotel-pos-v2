@@ -299,6 +299,14 @@ async function act(name, id, el) {
     if (name === "checkout" || name === "checkout-b") {
       const b = name === "checkout-b" ? state.bookings.find((x) => x.id === id) : state.bookings.find((x) => x.room_id === id && x.status === "Checked In");
       if (!b) return alert("Nobody is checked in there.");
+      // Nobody leaves owing money without somebody saying so out loud. The desk
+      // is told the exact balance and has to confirm it deliberately.
+      const folio = window.BOOKS && BOOKS.folioOf ? BOOKS.folioOf(b.id) : null;
+      const owed = folio ? Number(folio.balance || 0) : 0;
+      if (owed > 0) {
+        if (!confirm(`This guest still owes ${money(owed)}.\n\nCheck out anyway and leave the balance on the folio?`)) return;
+        if (window.BOOKS) BOOKS.logEvent("Checked out with a balance", `${b.booking_ref || b.id} · ${money(owed)} owed`);
+      }
       await api(`bookings?id=eq.${b.id}`, { method: "PATCH", body: { status: "Checked Out" } });
       await api(`rooms?id=eq.${b.room_id}`, { method: "PATCH", body: { status: "Available", cleaning_status: "Dirty" } });
     }
@@ -365,7 +373,9 @@ function paymentModal(roomId) {
 }
 
 function bookingModal(roomId) {
-  const free = state.rooms.filter((r) => !state.bookings.some((b) => b.room_id === r.id && b.status === "Checked In"));
+  // Rooms that are out of service are never offered. Overlapping dates are
+  // checked by the server, which is the only place that can see every booking.
+  const free = state.rooms.filter((r) => !["Under Maintenance", "Out of Service"].includes(r.status));
   openModal("New booking", [
     { name: "guest_id", label: "Guest", type: "select", required: true, options: state.guests.map((g) => ({ value: g.id, label: `${g.full_name}${g.phone ? " · " + g.phone : ""}` })) },
     { name: "room_id", label: "Room", type: "select", required: true, options: free.map((r) => ({ value: r.id, label: `${r.room_number}${r.room_types ? " · " + r.room_types.name : ""}` })) },
@@ -379,12 +389,18 @@ function bookingModal(roomId) {
     if (!state.guests.length) throw new Error("Add a guest first.");
     const deposit = Number(f.deposit || 0);
     if (deposit < 0) throw new Error("A deposit cannot be negative.");
-    const [b] = await api("bookings", { method: "POST", body: { booking_ref: ref("BK"), guest_id: f.guest_id, room_id: f.room_id, arrival_date: f.arrival_date, departure_date: f.departure_date, status: "Confirmed", rate: Number(f.rate || 0), deposit } });
-    // A deposit is money in the till, so it goes into the same ledger as every
-    // other payment instead of hiding on the booking.
-    if (deposit > 0) {
-      await api("payments", { method: "POST", body: { receipt_number: ref("RCPT"), booking_id: b.id, guest_id: f.guest_id, amount: deposit, method: f.method, kind: "Deposit", status: "Completed", processed_by: session.user.email } });
-    }
+    // The booking, the deposit and the overlap check happen together in one
+    // transaction, so a room can never be sold twice and a deposit can never be
+    // taken without the booking it belongs to.
+    await FB.call("createBooking", {
+      guestId: f.guest_id,
+      roomId: f.room_id,
+      arrival_date: f.arrival_date,
+      departure_date: f.departure_date,
+      rate: Number(f.rate || 0),
+      deposit,
+      method: f.method,
+    });
     closeModal(); await loadData(); renderConsole();
   });
   // Typing the rate fills the deposit from the percentage in settings.
@@ -433,7 +449,9 @@ function roomModal() {
       const [t] = await api("room_types?select=*", { method: "POST", headers: { Prefer: "return=representation" }, body: { name, base_rate: Number(f.rate) || 0 } });
       typeId = t.id;
     }
-    await api("rooms", { method: "POST", body: { room_number: f.room_number.trim(), room_type_id: typeId, status: "Available", cleaning_status: "Ready" } });
+    // The room limit belongs to the plan, so the room is created by the function
+    // that knows the plan rather than written straight to the database.
+    await FB.call("saveRoom", { room: { room_number: f.room_number.trim(), room_type_id: typeId, status: "Available", cleaning_status: "Ready" } });
     closeModal(); await loadData(); renderConsole();
   });
 }

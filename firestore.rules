@@ -50,7 +50,10 @@ service cloud.firestore {
 
     // ── tenant data ─────────────────────────────────────────────────────────
     match /hotels/{h}/settings/{doc} { allow read: if staffOf(h); allow write: if managerOf(h); }
-    match /hotels/{h}/rooms/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
+    // Rooms are created through the saveRoom function, which is the only place
+    // that can see the plan's room limit. Everything else about a room (status,
+    // housekeeping) is ordinary work for any member of staff.
+    match /hotels/{h}/rooms/{id} { allow read: if staffOf(h); allow create: if false; allow update: if staffOf(h); allow delete: if ownerOf(h); }
     match /hotels/{h}/guests/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
     match /hotels/{h}/bookings/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }
     match /hotels/{h}/tabs/{id} { allow read: if staffOf(h); allow create, update: if staffOf(h); allow delete: if ownerOf(h); }

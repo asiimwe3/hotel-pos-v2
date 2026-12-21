@@ -77,6 +77,10 @@
         { key: "tax_inclusive", label: "Prices already include tax", type: "bool" },
         { key: "service_charge", label: "Service charge percentage", type: "number", min: 0, max: 100, value: "0" },
         { key: "rounding", label: "Round totals", type: "select", options: ["none", "nearest100", "nearest1000"], value: "none" },
+        // The hotel's own clock. Arrivals, the night audit and "today's takings"
+        // all follow this zone, so a 2am close-out belongs to the day that just
+        // ended rather than to yesterday in UTC.
+        { key: "timezone", label: "Time zone", type: "select", options: ["Africa/Kampala", "Africa/Nairobi", "Africa/Dar_es_Salaam", "Africa/Kigali", "Africa/Juba", "UTC"], value: "Africa/Kampala", help: "Sets what counts as today for arrivals, departures and the night audit." },
         { key: "invoice_prefix", label: "Invoice prefix", type: "text", value: "INV" },
         { key: "receipt_prefix", label: "Receipt prefix", type: "text", value: "RCPT" },
         { key: "fy_start", label: "Financial year starts", type: "select", options: ["January", "April", "July", "October"], value: "January" },

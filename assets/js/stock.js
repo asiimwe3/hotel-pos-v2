@@ -151,7 +151,7 @@ window.STOCK = (function () {
         <td><span class="tag">${esc(o.status)}</span></td><td class="num">${money(o.total)}</td>
         <td class="muted">${esc(when(o.created_at))}</td>
         <td>${canStock() && o.status === "Needs approval" && isCeo() ? `<button class="mini" data-stock-act="po-approve" data-id="${o.id}">Approve</button>` : ""}
-          ${canStock() && ["Draft", "Approved", "Sent"].includes(o.status) ? `<button class="mini ghost" data-stock-act="po-receive" data-id="${o.id}">Receive</button>` : ""}</td></tr>`).join("")
+          ${canStock() && ["Approved", "Sent"].includes(o.status) ? `<button class="mini ghost" data-stock-act="po-receive" data-id="${o.id}">Receive</button>` : ""}</td></tr>`).join("")
         : `<tr><td colspan="6" class="empty">No purchase orders yet.</td></tr>`}
       </tbody></table></div>
 
@@ -234,15 +234,20 @@ window.STOCK = (function () {
         qty: Number(f.qty || 0), reorder_level: Number(f.reorder_level || 0),
         unit_cost: Number(f.unit_cost || 0), expiry_date: f.expiry_date || "", active: true,
       };
+      // The quantity is never written straight onto the item: the difference is
+      // sent as a movement, so the journal and the shelf always agree even if
+      // somebody else sold something while this form was open.
+      const { qty, ...rest } = body;
       if (editing) {
-        await api(`stockItems?id=eq.${item.id}`, { method: "PATCH", body });
-        if (Number(f.qty) !== Number(item.qty)) {
-          await api("stockMoves", { method: "POST", body: { item_id: item.id, kind: "Adjustment", qty: Number(f.qty) - Number(item.qty), note: "Corrected on the item form", by: by(), created_at: new Date().toISOString() } });
+        await api(`stockItems?id=eq.${item.id}`, { method: "PATCH", body: rest });
+        const delta = Number(f.qty) - Number(item.qty);
+        if (delta !== 0) {
+          await FB.call("moveStock", { itemId: item.id, kind: "Adjustment", qty: delta, note: "Corrected on the item form" });
         }
       } else {
-        const [created] = await api("stockItems", { method: "POST", body: { ...body, created_at: new Date().toISOString() } });
+        const [created] = await api("stockItems", { method: "POST", body: { ...rest, qty: 0, created_at: new Date().toISOString() } });
         if (Number(f.qty) > 0) {
-          await api("stockMoves", { method: "POST", body: { item_id: created.id, kind: "Purchase", qty: Number(f.qty), unit_cost: Number(f.unit_cost || 0), note: "Opening stock", by: by(), created_at: new Date().toISOString() } });
+          await FB.call("moveStock", { itemId: created.id, kind: "Purchase", qty: Number(f.qty), unit_cost: Number(f.unit_cost || 0), note: "Opening stock" });
         }
       }
       closeModal(); await reload();
@@ -262,16 +267,13 @@ window.STOCK = (function () {
       if (!amount) throw new Error("Enter a quantity.");
       const outgoing = f.kind === "Issue" || f.kind === "Waste";
       const signed = outgoing ? -Math.abs(amount) : Math.abs(amount);
-      const next = Number(item.qty || 0) + signed;
-      if (next < 0) throw new Error(`${item.name} only has ${item.qty} ${item.unit || ""} in stock.`);
-      const patch = { qty: next };
-      if (f.kind === "Purchase" && Number(f.unit_cost) > 0) patch.unit_cost = Number(f.unit_cost);
-      await api(`stockItems?id=eq.${item.id}`, { method: "PATCH", body: patch });
-      await api("stockMoves", { method: "POST", body: {
-        item_id: item.id, kind: f.kind, qty: signed,
+      // The server applies the movement inside a transaction, so two people
+      // counting at once cannot overwrite each other.
+      await FB.call("moveStock", {
+        itemId: item.id, kind: f.kind, qty: signed,
         unit_cost: f.kind === "Purchase" ? Number(f.unit_cost || 0) : 0,
-        note: f.note || "", by: by(), created_at: new Date().toISOString(),
-      } });
+        note: f.note || "",
+      });
       trail("Stock movement", `${f.kind} ${Math.abs(signed)} ${item.unit || ""} of ${item.name}`);
       closeModal(); await reload();
     });
@@ -331,22 +333,15 @@ window.STOCK = (function () {
   async function poReceive(id) {
     const o = orders().find((x) => x.id === id);
     if (!o) return;
-    if (!confirm(`Receive ${o.po_number}? This adds every line to stock.`)) return;
-    const stamp = new Date().toISOString();
-    for (const line of o.lines || []) {
-      const item = items().find((i) => i.id === line.item_id);
-      if (!item) continue;
-      await api(`stockItems?id=eq.${item.id}`, { method: "PATCH", body: {
-        qty: Number(item.qty || 0) + Number(line.qty || 0),
-        unit_cost: Number(line.unit_cost || 0) || Number(item.unit_cost || 0),
-      } });
-      await api("stockMoves", { method: "POST", body: {
-        item_id: item.id, kind: "Purchase", qty: Number(line.qty || 0),
-        unit_cost: Number(line.unit_cost || 0), note: o.po_number, by: by(), created_at: stamp,
-      } });
-    }
-    await api(`purchaseOrders?id=eq.${id}`, { method: "PATCH", body: { status: "Received", received_by: by(), received_at: stamp } });
-    trail("Purchase order received", `${o.po_number}, ${(o.lines || []).length} lines added to stock`);
+    if (o.status === "Received") return alert("This order was already received into stock.");
+    if (!["Approved", "Sent"].includes(o.status)) return alert("Approve the order before receiving it.");
+    if (!confirm(`Receive ${o.po_number}? This adds every line to stock, once.`)) return;
+    // The status guard and the stock increase happen in one transaction, so a
+    // double click or a second device cannot book the same delivery twice.
+    try {
+      await FB.call("receivePurchaseOrder", { poId: id });
+      trail("Purchase order received", `${o.po_number}, ${(o.lines || []).length} lines added to stock`);
+    } catch (err) { alert(err.message); }
     await reload();
   }
 

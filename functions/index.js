@@ -60,6 +60,7 @@ exports.createTenant = callable(async (data, context) => {
     tx.set(db.doc(`hotels/${hotelId}/settings/hotel_name`), { key: "hotel_name", value: name });
     tx.set(db.doc(`hotels/${hotelId}/settings/currency`), { key: "currency", value: data.currency || "UGX" });
     tx.set(db.doc(`hotels/${hotelId}/settings/tax_label`), { key: "tax_label", value: "VAT" });
+    tx.set(db.doc(`hotels/${hotelId}/settings/timezone`), { key: "timezone", value: data.timezone || "Africa/Kampala" });
     tx.set(db.doc(`hotels/${hotelId}/settings/tax_rate`), { key: "tax_rate", value: 0 });
     tx.set(db.doc(`hotels/${hotelId}/settings/tax_inclusive`), { key: "tax_inclusive", value: "false" });
     tx.set(db.doc(`hotels/${hotelId}/staff/${uid}`), {
@@ -84,6 +85,23 @@ exports.inviteStaff = callable(async (data, context) => {
   const email = String(data.email || "").trim().toLowerCase();
   if (!email.includes("@")) throw new functions.https.HttpsError("invalid-argument", "Give a valid email address.");
   const seatRole = ["manager", "receptionist"].includes(data.role) ? data.role : "receptionist";
+
+  // Seats are part of the plan, so they are counted where they are spent: staff
+  // who are already in, plus invitations that are still waiting to be accepted.
+  const hotelSnap = await db.doc(`hotels/${hotelId}`).get();
+  const plan = PLANS[(hotelSnap.exists && hotelSnap.data().planId) || DEFAULT_PLAN] || PLANS[DEFAULT_PLAN];
+  const [staffSnap, inviteSnap] = await Promise.all([
+    db.collection(`hotels/${hotelId}/staff`).get(),
+    db.collection(`hotels/${hotelId}/invites`).where("status", "==", "pending").get(),
+  ]);
+  const seatsUsed = staffSnap.size + inviteSnap.size;
+  if (seatsUsed >= plan.seats) {
+    throw new functions.https.HttpsError(
+      "resource-exhausted",
+      `The ${plan.name} plan covers ${plan.seats} staff seats and ${seatsUsed} are in use. Upgrade the plan to invite more.`
+    );
+  }
+
   const token = crypto.randomBytes(24).toString("hex");
   const expiresAt = new Date(Date.now() + 7 * 864e5).toISOString();
   const ref = db.collection(`hotels/${hotelId}/invites`).doc();
@@ -268,6 +286,10 @@ exports.stripeWebhook = functions.region(REGION).https.onRequest(async (req, res
   }
   res.json({ received: true });
 });
+
+// ── till, desk and store (transactions) ─────────────────────────────────────
+// Registered here because index.js owns the admin handles.
+Object.assign(exports, require("./ops")({ callable, db, PLANS, DEFAULT_PLAN, functions }));
 
 // ── platform console ────────────────────────────────────────────────────────
 exports.platformStats = callable(async (data, context) => {

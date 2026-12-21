@@ -25,7 +25,20 @@ const money = (n) => {
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
   return `${v < 0 ? "-" : ""}${sym} ${grouped}${frac ? "." + frac : ""}`;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+// A hotel's day is the hotel's own day. Uganda runs on UTC+3, so a UTC "today"
+// is still yesterday for the first three hours after midnight, which is exactly
+// when the night audit and the late check-outs happen. The zone comes from the
+// settings centre and falls back to Kampala.
+const hotelTz = () => (state.settings && state.settings.timezone) || "Africa/Kampala";
+const localDate = (when) => {
+  const d = when ? new Date(when) : new Date();
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: hotelTz(), year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  } catch (e) {
+    return d.toISOString().slice(0, 10);
+  }
+};
+const today = () => localDate();
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ref = (p) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 const dayKey = (v) => (v || "").slice(0, 10);

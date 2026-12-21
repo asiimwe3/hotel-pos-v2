@@ -8,10 +8,16 @@
   });
 
   const M = (n) => (typeof money === "function" ? money(n) : "UGX " + Number(n || 0).toLocaleString());
-  const day = (d) => new Date(d).toISOString().slice(0, 10);
+  const day = (d) => (typeof localDate === "function" ? localDate(d) : new Date(d).toISOString().slice(0, 10));
   const today = () => day(Date.now());
   const lineTotal = (l) => Number(l.qty || 0) * Number(l.unit_price || 0);
-  const tabTotal = (id) => st().lines.filter((l) => l.tab_id === id).reduce((a, l) => a + lineTotal(l), 0);
+  const linesOf = (id) => st().lines.filter((l) => l.tab_id === id);
+  const tabBase = (id) => linesOf(id).reduce((a, l) => a + lineTotal(l), 0);
+  // The till charges what the desk charges: service charge, tax and rounding all
+  // come from the settings centre, through the same splitTax() the folio uses.
+  const split = (amount) => (typeof splitTax === "function" ? splitTax(amount) : { net: amount, service: 0, tax: 0, gross: amount });
+  const tabTotals = (id) => split(tabBase(id));
+  const tabTotal = (id) => tabTotals(id).gross;
   const openTabs = () => st().tabs.filter((t) => t.status === "Open");
   const isManager = () => (typeof canManage === "function" ? canManage() : false);
 
@@ -99,30 +105,18 @@
     const s = st();
     const tab = s.tabs.find((t) => t.id === s.sel.tab);
     if (!tab) throw new Error("Pick a bill to settle.");
-    const lines = s.lines.filter((l) => l.tab_id === tab.id);
-    if (!lines.length) throw new Error("Nothing on this bill yet.");
-    const total = lines.reduce((a, l) => a + lineTotal(l), 0);
+    if (!linesOf(tab.id).length) throw new Error("Nothing on this bill yet.");
     const method = (document.getElementById("pos-method") || {}).value || "Cash";
-    let printed = null;
-    [printed] = await api("payments", {
-      method: "POST",
-      body: {
-        receipt_number: (typeof ref === "function" ? ref(tab.outlet === "bar" ? "BAR" : "REST") : String(Date.now())),
-        guest_id: tab.guest_id || null,
-        amount: total,
-        method,
-        kind: tab.outlet === "bar" ? "Bar" : "Restaurant",
-        status: "Completed",
-        processed_by: (session && session.user ? session.user.email : null),
-        tab_id: tab.id,
-      },
-    });
-    await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Closed", closed_at: new Date().toISOString() } });
+    const t = tabTotals(tab.id);
+    if (!confirm(`Take ${M(t.gross)} for ${tab.tab_ref || "this bill"}?` + (t.tax ? ` Includes ${M(t.tax)} tax.` : ""))) return;
+    // One call: the payment, the closed bill and any stock the menu consumes are
+    // written together, so a dropped connection can never leave a paid bill open.
+    const printed = await FB.call("settleTab", { tabId: tab.id, method });
     s.sel.tab = null;
     await load();
     if (typeof loadData === "function") { try { await loadData(); } catch (e) { /* the till still works */ } }
     renderConsole();
-    if (printed && printed.id && window.BOOKS) BOOKS.printPayment(printed.id);
+    if (printed && printed.paymentId && window.BOOKS) BOOKS.printPayment(printed.paymentId);
   }
 
   async function chargeToRoom() {
@@ -133,30 +127,17 @@
     if (!roomId) throw new Error("Choose the room to charge.");
     const b = (state.bookings || []).find((x) => x.id === roomId && x.status === "Checked In");
     if (!b) throw new Error("Nobody is checked in to that room.");
-    const lines = s.lines.filter((l) => l.tab_id === tab.id);
-    if (!lines.length) throw new Error("Nothing on this bill yet.");
-    const total = lines.reduce((a, l) => a + lineTotal(l), 0);
-    await api("payments", {
-      method: "POST",
-      body: {
-        receipt_number: (typeof ref === "function" ? ref(tab.outlet === "bar" ? "BAR" : "REST") : String(Date.now())),
-        booking_id: b.id,
-        guest_id: b.guest_id || null,
-        amount: total,
-        method: "Room charge",
-        kind: tab.outlet === "bar" ? "Bar" : "Restaurant",
-        // Charged, not Completed: the bill sits on the guest's folio as money
-        // owed until the desk takes payment for it.
-        status: "Charged",
-        processed_by: (session && session.user ? session.user.email : null),
-        tab_id: tab.id,
-      },
-    });
-    await api(`pos_tabs?id=eq.${tab.id}`, { method: "PATCH", body: { status: "Closed", closed_at: new Date().toISOString() } });
+    if (!linesOf(tab.id).length) throw new Error("Nothing on this bill yet.");
+    const t = tabTotals(tab.id);
+    if (!confirm(`Charge ${M(t.gross)} to room ${b.rooms ? b.rooms.room_number : ""}?`)) return;
+    // Charged, not Completed: the bill sits on the guest's folio as money owed
+    // until the desk takes payment for it. Written in the same transaction.
+    await FB.call("settleTab", { tabId: tab.id, bookingId: b.id });
     s.sel.tab = null;
     await load();
+    if (typeof loadData === "function") { try { await loadData(); } catch (e) { /* the till still works */ } }
     renderConsole();
-    alert(`Charged ${M(total)} to room ${b.rooms ? b.rooms.room_number : ""}.`);
+    alert(`Charged ${M(t.gross)} to room ${b.rooms ? b.rooms.room_number : ""}.`);
   }
 
   async function voidTab() {
@@ -178,6 +159,11 @@
       { name: "price", label: "Price", type: "number", step: "500", required: true, value: 0 },
       { name: "outlet", label: "Sold in", type: "select", options: [{ value: "restaurant", label: "Restaurant" }, { value: "bar", label: "Bar" }] },
       { name: "category", label: "Category" },
+      // The recipe: what this dish takes off the shelf when it is sold. Without
+      // it, food cost and stock value drift apart from what the kitchen actually
+      // used.
+      { name: "stock_item_id", label: "Takes stock item (optional)", type: "select", options: [{ value: "", label: "Nothing" }].concat((state.stockItems || []).map((it) => ({ value: it.id, label: it.name }))) },
+      { name: "stock_per_unit", label: "How much per plate or bottle", type: "number", step: "0.01", value: 1 },
     ], async () => {
       const f = fieldValues();
       if (!f.name) throw new Error("Give the item a name.");
@@ -190,7 +176,18 @@
           categoryId = c.id;
         }
       }
-      await api("menu_items", { method: "POST", body: { name: f.name, price: Number(f.price), outlet: f.outlet, category_id: categoryId, active: true } });
+      await api("menu_items", {
+        method: "POST",
+        body: {
+          name: f.name,
+          price: Number(f.price),
+          outlet: f.outlet,
+          category_id: categoryId,
+          active: true,
+          stock_item_id: f.stock_item_id || null,
+          stock_per_unit: f.stock_item_id ? Number(f.stock_per_unit || 1) : null,
+        },
+      });
       closeModal();
       await load();
       renderConsole();
@@ -218,7 +215,8 @@
     const tabs = openTabs().filter((t) => t.outlet === outlet);
     const sel = s.tabs.find((t) => t.id === s.sel.tab && t.status === "Open") || null;
     const lines = sel ? s.lines.filter((l) => l.tab_id === sel.id) : [];
-    const total = lines.reduce((a, l) => a + lineTotal(l), 0);
+    const bill = sel ? tabTotals(sel.id) : { net: 0, service: 0, tax: 0, gross: 0 };
+    const total = bill.gross;
     const label = outlet === "bar" ? "Bar" : "Restaurant";
     const inHouse = (state.bookings || []).filter((b) => b.status === "Checked In");
 
@@ -278,6 +276,8 @@
             ${sel ? `
               <div style="margin-bottom:6px"><span class="tag">${esc(sel.table_no ? "Table " + sel.table_no : "No table")}</span></div>
               ${billLines}
+              ${bill.service ? `<div class="bill-total" style="font-size:13px;opacity:.75"><span>Service</span><span>${M(bill.service)}</span></div>` : ""}
+              ${bill.tax ? `<div class="bill-total" style="font-size:13px;opacity:.75"><span>${esc((state.settings && state.settings.tax_label) || "VAT")}</span><span>${M(bill.tax)}</span></div>` : ""}
               <div class="bill-total"><span>Total</span><strong>${M(total)}</strong></div>
               <div style="display:grid;gap:8px;margin-top:12px">
                 <select id="pos-method">${["Cash", "MTN Mobile Money", "Airtel Money", "Bank transfer", "Debit card", "Credit card"].map((m) => `<option>${m}</option>`).join("")}</select>
